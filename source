@@ -3386,6 +3386,10 @@ a.setAttribute('href', 'https://example.com/'); // change the content attribute 
     <ul class="brief">
      <li><dfn data-x-href="https://tc39.es/proposal-esm-phase-imports/#module-source-record">Module Source Record</dfn></li>
      <li><dfn data-x-href="https://tc39.es/proposal-esm-phase-imports/#module-source-identity">module source identity</dfn></li>
+     <li><dfn data-x-href="https://tc39.es/proposal-esm-phase-imports/#sec-module-source-objects">Module Source Object</dfn></li>
+     <li>The <dfn data-x-href="https://tc39.es/proposal-esm-phase-imports/#sec-getmodulesourcerecord">GetModuleSourceRecord</dfn> abstract operation</li>
+     <li>The <dfn data-x-href="https://tc39.es/proposal-esm-phase-imports/#sec-parsemodulesource">ParseModuleSource</dfn> abstract operation</li>
+     <li>The <dfn data-x-href="https://tc39.es/proposal-esm-phase-imports/#sec-createsourcetextmodulerecord">CreateSourceTextModuleRecord</dfn> abstract operation</li>
     </ul>
 
     <p>User agents that support JavaScript must also implement <cite>ECMAScript
@@ -10742,6 +10746,33 @@ interface <dfn interface>DOMStringList</dfn> {
    [[OriginalFlags]]: <var>value</var>.[[OriginalFlags]] }.</p></li>
 
    <li>
+    <p>Otherwise, if <var>value</var> has a [[ModuleSourceRecord]] internal slot and
+    <var>value</var>.[[ModuleSourceRecord]].[[ModuleSourceKind]] is "<code
+    data-x="">ModuleSource</code>":</p>
+
+    <ol>
+     <li><p>Let <var>sourceRecord</var> be <var>value</var>.[[ModuleSourceRecord]].</p></li>
+
+     <li><p><span>Assert</span>: <var>sourceRecord</var>.[[HostDefined]] is a <span>module source
+     host data</span>.</p></li>
+
+     <li><p>Set <var>serialized</var> to { [[Type]]: "ModuleSource", [[SourceText]]:
+     <var>sourceRecord</var>.[[SourceText]], [[SourceIdentity]]:
+     <var>sourceRecord</var>.[[SourceIdentity]], [[SourceHostDefined]]: a copy of
+     <var>sourceRecord</var>.[[HostDefined]] }.</p>
+
+     <p class="note">[[SourceHostDefined]] is a <span>module source host data</span>, all of whose
+     <span data-x="struct item">items</span> are carried.</p></li>
+
+     <li>
+      <p>Set <var>sameAgentCluster</var> to true.</p>
+
+      <p class="note">As a result, a module source cannot be serialized for storage.</p>
+     </li>
+    </ol>
+   </li>
+
+   <li>
     <p>Otherwise, if <var>value</var> has an [[ArrayBufferData]] internal slot:</p>
 
     <ol>
@@ -11209,6 +11240,26 @@ o.myself = o;</code></pre>
    <var>serialized</var>.[[RegExpMatcher]], whose [[OriginalSource]] internal slot value is
    <var>serialized</var>.[[OriginalSource]], and whose [[OriginalFlags]] internal slot value is
    <var>serialized</var>.[[OriginalFlags]].</p></li>
+
+   <li>
+    <p>Otherwise, if <var>serialized</var>.[[Type]] is "ModuleSource":</p>
+
+    <ol>
+     <li><p>Let <var>sourceRecord</var> be
+     <span>ParseModuleSource</span>(<var>serialized</var>.[[SourceText]], <var>targetRealm</var>,
+     <var>serialized</var>.[[SourceHostDefined]],
+     <var>serialized</var>.[[SourceIdentity]]).</p></li>
+
+     <li><p><span>Assert</span>: <var>sourceRecord</var> is not a <span>list</span> of
+     errors.</p></li>
+
+     <li><p>Set <var>value</var> to <var>sourceRecord</var>.[[ModuleSource]].</p></li>
+    </ol>
+
+    <p class="note">This does not create a module script or a <span>Module Record</span>. The
+    module source is only loaded into <var>targetRealm</var>, and checked against its policy, when
+    it is <span data-x="load a module source">loaded</span>.</p>
+   </li>
 
    <li><p>Otherwise, if <var>serialized</var>.[[Type]] is "SharedArrayBuffer", then set
    <var>value</var> to a new SharedArrayBuffer object in <var>targetRealm</var> whose
@@ -119940,9 +119991,6 @@ document.querySelector("button").addEventListener("click", bound);
   and a <span>script fetch options</span> <var>originalFetchOptions</var>:</p>
 
   <ol>
-   <li><p>If <var>sourceRecord</var>.[[ModuleSourceKind]] is not "<code
-   data-x="">WebAssembly.Module</code>", then throw a <code>TypeError</code>.</p></li>
-
    <li><p>Let <var>moduleMap</var> be <var>settingsObject</var>'s <span
    data-x="concept-settings-object-module-map">module map</span>.</p></li>
 
@@ -119970,9 +120018,24 @@ document.querySelector("button").addEventListener("click", bound);
     </ol>
    </li>
 
-   <li><p>Otherwise, perform ? <span
-   data-x="csp-EnsureCSPDoesNotBlockWasmByteCompilation">EnsureCSPDoesNotBlockWasmByteCompilation</span>(<var>settingsObject</var>'s
-   <span data-x="environment settings object's realm">realm</span>).</p></li>
+   <li>
+    <p>Otherwise:</p>
+
+    <ol>
+     <li>
+      <p>If <var>sourceRecord</var>.[[ModuleSourceKind]] is not "<code
+      data-x="">WebAssembly.Module</code>", then throw a <code>TypeError</code>.</p>
+
+      <p class="note">A JavaScript module source that is not <span>rooted for</span>
+      <var>settingsObject</var> is one that was fetched by another origin, or that of an inline
+      module script, which is not exposed as a <span>Module Source Object</span> by any API.</p>
+     </li>
+
+     <li><p>Perform ? <span
+     data-x="csp-EnsureCSPDoesNotBlockWasmByteCompilation">EnsureCSPDoesNotBlockWasmByteCompilation</span>(<var>settingsObject</var>'s
+     <span data-x="environment settings object's realm">realm</span>).</p></li>
+    </ol>
+   </li>
 
    <li><p>Let <var>script</var> be a new <span>module script</span> that this algorithm will
    subsequently initialize.</p></li>
@@ -119993,8 +120056,14 @@ document.querySelector("button").addEventListener("click", bound);
    <li><p>Set <var>script</var>'s <span data-x="concept-script-parse-error">parse error</span> and
    <span data-x="concept-script-error-to-rethrow">error to rethrow</span> to null.</p></li>
 
-   <li><p>Set <var>script</var>'s <span data-x="concept-script-record">record</span> to the
-   result of <span data-x="create a WebAssembly Module Record">creating a WebAssembly Module
+   <li><p>If <var>sourceRecord</var>.[[ModuleSourceKind]] is "<code
+   data-x="">ModuleSource</code>", then set <var>script</var>'s <span
+   data-x="concept-script-record">record</span> to
+   <span>CreateSourceTextModuleRecord</span>(<var>sourceRecord</var>, <var>settingsObject</var>'s
+   <span data-x="environment settings object's realm">realm</span>).</p></li>
+
+   <li><p>Otherwise, set <var>script</var>'s <span data-x="concept-script-record">record</span> to
+   the result of <span data-x="create a WebAssembly Module Record">creating a WebAssembly Module
    Record</span> given the <span>WebAssembly module object</span> of <var>sourceRecord</var> and
    <var>settingsObject</var>'s <span data-x="environment settings object's realm">realm</span>.
    Rethrow any exceptions.</p></li>
@@ -139060,11 +139129,53 @@ interface <dfn interface>SharedWorkerGlobalScope</dfn> : <span>WorkerGlobalScope
   <h4 id="worker-processing-model"><span id="processing-model-10"></span>Processing model</h4>
 
   <div algorithm>
+  <p>To <dfn>set a worker global scope's cross-origin isolated capability</dfn> given a
+  <code>WorkerGlobalScope</code> <var>workerGlobalScope</var>, an <span>agent</span>
+  <var>agent</var>, the worker's owner <var>owner</var>, a boolean <var>isShared</var>, and a
+  <span>URL</span> <var>url</var>:</p>
+
+  <ol>
+   <li><p>Set <var>workerGlobalScope</var>'s <span
+   data-x="concept-WorkerGlobalScope-cross-origin-isolated-capability">cross-origin isolated
+   capability</span> to true if <var>agent</var>'s <span>agent cluster</span>'s <span
+   data-x="agent-cluster-cross-origin-isolation">cross-origin isolation mode</span> is "<code
+   data-x="cross-origin-isolation-concrete">concrete</code>".</p></li>
+
+   <li><p>If <var>isShared</var> is false and <var>owner</var>'s <span
+   data-x="concept-settings-object-cross-origin-isolated-capability">cross-origin isolated
+   capability</span> is false, then set <var>workerGlobalScope</var>'s <span
+   data-x="concept-WorkerGlobalScope-cross-origin-isolated-capability">cross-origin isolated
+   capability</span> to false.</p></li>
+
+   <li>
+    <p>If <var>isShared</var> is false and <var>url</var>'s <span
+    data-x="concept-url-scheme">scheme</span> is "<code data-x="">data</code>", then set
+    <var>workerGlobalScope</var>'s <span
+    data-x="concept-WorkerGlobalScope-cross-origin-isolated-capability">cross-origin isolated
+    capability</span> to false.</p>
+
+    <p class="note">This is a conservative default for now, while we figure out how workers in
+    general, and <code data-x="data protocol">data:</code> URL workers in particular (which are
+    cross-origin from their owner), will be treated in the context of permissions policies. See
+    <a
+    href="https://github.com/w3c/webappsec-permissions-policy/issues/207">w3c/webappsec-permissions-policy
+    issue #207</a> for more details.</p>
+   </li>
+  </ol>
+  </div>
+
+  <div algorithm>
   <p>When a user agent is to <dfn export>run a worker</dfn> for a script with <code>Worker</code> or
   <code>SharedWorker</code> object <var>worker</var>, <span>URL</span> <var>url</var>,
   <span>environment settings object</span> <var>outside settings</var>, <code>MessagePort</code>
-  <var>outside port</var>, and a <code>WorkerOptions</code> dictionary <var>options</var>, it must
-  run the following steps:</p>
+  <var>outside port</var>, a <code>WorkerOptions</code> dictionary <var>options</var>, and an
+  optional <span>Record</span> <var>serializedSource</var> with a boolean <var>sourceRooted</var>,
+  it must run the following steps. If given, <var>serializedSource</var> is a serialized
+  <span>Module Source Object</span>, <var>sourceRooted</var> is whether its <span>module source
+  host data</span> is <span>rooted for</span> <var>outside settings</var>, and <var>url</var> is
+  the <span
+  data-x="concept-module-source-host-data-base-url">base URL</span> of that <span>module source
+  host data</span>.</p>
 
   <ol>
    <li><p>Let <var>is shared</var> be true if <var>worker</var> is a <code>SharedWorker</code>
@@ -139142,7 +139253,99 @@ interface <dfn interface>SharedWorkerGlobalScope</dfn> : <span>WorkerGlobalScope
    shared</var> is true, and "<code data-x="">worker</code>" otherwise.</p></li>
 
    <li>
-    <p>Obtain <var>script</var> by switching on <var>options</var>["<code
+    <p>If <var>serializedSource</var> is given, then obtain <var>script</var> by running the
+    following steps, with <var>onComplete</var> and <var>performFetch</var> as defined below:</p>
+
+    <ol>
+     <li><p>If <var>sourceRooted</var> is false, then run <var>onComplete</var> given null, and
+     abort these steps.</p></li>
+
+     <li>
+      <p>If <var>url</var>'s <span data-x="concept-url-origin">origin</span> is not <span>same
+      origin</span> with <var>outside settings</var>'s <span
+      data-x="concept-settings-object-origin">origin</span>, and <var>url</var>'s <span
+      data-x="concept-url-scheme">scheme</span> is not "<code data-x="">data</code>", then run
+      <var>onComplete</var> given null, and abort these steps.</p>
+
+      <p class="note">This is the restriction that applies to a worker script URL, whose request
+      has its <span data-x="concept-request-mode">mode</span> set to "<code
+      data-x="">same-origin</code>". A module source that was fetched from another origin can be
+      imported by a worker, but cannot be the script the worker is created from.</p>
+     </li>
+
+     <li><p>If <span>loading a module source URL is blocked by Content Security Policy</span>
+     given <var>url</var>, <var>destination</var>, and <var>outside settings</var>, then run
+     <var>onComplete</var> given null, and abort these steps.</p></li>
+
+     <li><p>Set <var>worker global scope</var>'s <span
+     data-x="concept-WorkerGlobalScope-type">type</span> to "<code
+     data-x="">module</code>".</p></li>
+
+     <li><p>Set <var>worker global scope</var>'s <span
+     data-x="concept-WorkerGlobalScope-url">url</span> to <var>url</var>.</p></li>
+
+     <li><p>Set <var>inside settings</var>'s <span
+     data-x="concept-environment-creation-url">creation URL</span> to <var>url</var>.</p></li>
+
+     <li>
+      <p>If <var>url</var>'s <span data-x="concept-url-scheme">scheme</span> is not "<code
+      data-x="">data</code>", then set <var>inside settings</var>'s <span
+      data-x="concept-environment-active-service-worker">active service worker</span> to
+      <var>outside settings</var>'s <span
+      data-x="concept-environment-active-service-worker">active service worker</span>.</p>
+
+      <p class="note">No request is made for the worker script, so the worker is controlled by the
+      service worker that controls its creator, as for a worker created from a <code
+      data-x="blob protocol">blob:</code> URL.</p>
+     </li>
+
+     <li><p>Set <var>worker global scope</var>'s <span
+     data-x="concept-WorkerGlobalScope-policy-container">policy container</span> to a <span
+     data-x="clone a policy container">clone</span> of <var>outside settings</var>'s <span
+     data-x="concept-settings-object-policy-container">policy container</span>.</p></li>
+
+     <li><p>If the <span>Run CSP initialization for a global object</span> algorithm returns
+     "<code data-x="">Blocked</code>" when executed upon <var>worker global scope</var>, then run
+     <var>onComplete</var> given null, and abort these steps. <ref>CSP</ref></p></li>
+
+     <li><p><span>Set a worker global scope's cross-origin isolated capability</span> given
+     <var>worker global scope</var>, <var>agent</var>, <var>owner</var>, <var>is shared</var>,
+     and <var>url</var>.</p></li>
+
+     <li><p>Let <var>source</var> be <span>StructuredDeserialize</span>(<var>serializedSource</var>,
+     <var>inside settings</var>'s <span data-x="environment settings object's realm">realm</span>).
+     If this throws an exception, then run <var>onComplete</var> given null, and abort these
+     steps.</p></li>
+
+     <li><p>Let <var>moduleScript</var> be the result of <span data-x="load a module
+     source">loading the module source</span> <span>GetModuleSourceRecord</span>(<var>source</var>)
+     given <var>inside settings</var> and the <span>default script fetch options</span>. If this
+     throws an exception, then run <var>onComplete</var> given null, and abort these steps.</p></li>
+
+     <li>
+      <p>Set <var>moduleScript</var>'s <span data-x="concept-script-script-fetch-options">fetch
+      options</span> to a <span>script fetch options</span> whose <span
+      data-x="concept-script-fetch-options-nonce">cryptographic nonce</span> is the empty string,
+      <span data-x="concept-script-fetch-options-integrity">integrity metadata</span> is the empty
+      string, <span data-x="concept-script-fetch-options-parser">parser metadata</span> is "<code
+      data-x="">not-parser-inserted</code>", <span
+      data-x="concept-script-fetch-options-credentials">credentials mode</span> is
+      <var>options</var>["<code data-x="dom-WorkerOptions-credentials">credentials</code>"], <span
+      data-x="concept-script-fetch-options-referrer-policy">referrer policy</span> is the empty
+      string, and <span data-x="concept-script-fetch-options-fetch-priority">fetch priority</span>
+      is "<code data-x="">auto</code>".</p>
+
+      <p class="note">These are the <span>script fetch options</span> of a module worker script
+      that was fetched from its URL, so that the modules it imports are fetched in the same
+      way.</p>
+     </li>
+
+     <li><p><span data-x="fetch the descendants of and link a module script">Fetch the descendants
+     of and link</span> <var>moduleScript</var> given <var>outside settings</var>,
+     <var>destination</var>, <var>onComplete</var>, and <var>performFetch</var>.</p></li>
+    </ol>
+
+    <p>Otherwise, obtain <var>script</var> by switching on <var>options</var>["<code
     data-x="dom-WorkerOptions-type">type</code>"]:</p>
 
     <dl class="switch">
@@ -139158,7 +139361,7 @@ interface <dfn interface>SharedWorkerGlobalScope</dfn> : <span>WorkerGlobalScope
      <var>performFetch</var> as defined below.</dd>
     </dl>
 
-    <p>In both cases, let <var>performFetch</var> be the following <span
+    <p>In all cases, let <var>performFetch</var> be the following <span
     data-x="fetching-scripts-perform-fetch">perform the fetch hook</span> given <var>request</var>,
     <var data-x="fetching-scripts-is-top-level">isTopLevel</var>, and <var
     data-x="fetching-scripts-processCustomFetchResponse">processCustomFetchResponse</var>:</p>
@@ -139213,33 +139416,9 @@ interface <dfn interface>SharedWorkerGlobalScope</dfn> : <span>WorkerGlobalScope
        settings</var>, and <var>response</var> is false, then set <var>response</var> to a
        <span>network error</span>.</p></li>
 
-       <li><p>Set <var>worker global scope</var>'s <span
-       data-x="concept-WorkerGlobalScope-cross-origin-isolated-capability">cross-origin isolated
-       capability</span> to true if <var>agent</var>'s <span>agent cluster</span>'s <span
-       data-x="agent-cluster-cross-origin-isolation">cross-origin isolation mode</span> is "<code
-       data-x="cross-origin-isolation-concrete">concrete</code>".</p></li>
-
-       <li><p>If <var>is shared</var> is false and <var>owner</var>'s <span
-       data-x="concept-settings-object-cross-origin-isolated-capability">cross-origin isolated
-       capability</span> is false, then set <var>worker global scope</var>'s <span
-       data-x="concept-WorkerGlobalScope-cross-origin-isolated-capability">cross-origin isolated
-       capability</span> to false.</p></li>
-
-       <li>
-        <p>If <var>is shared</var> is false and <var>response</var>'s
-        <span data-x="concept-response-url">URL</span>'s <span
-        data-x="concept-url-scheme">scheme</span> is "<code data-x="">data</code>", then set
-        <var>worker global scope</var>'s <span
-        data-x="concept-WorkerGlobalScope-cross-origin-isolated-capability">cross-origin isolated
-        capability</span> to false.</p>
-
-        <p class="note">This is a conservative default for now, while we figure out how workers in
-        general, and <code data-x="data protocol">data:</code> URL workers in particular (which are
-        cross-origin from their owner), will be treated in the context of permissions policies. See
-        <a
-        href="https://github.com/w3c/webappsec-permissions-policy/issues/207">w3c/webappsec-permissions-policy
-        issue #207</a> for more details.</p>
-       </li>
+       <li><p><span>Set a worker global scope's cross-origin isolated capability</span> given
+       <var>worker global scope</var>, <var>agent</var>, <var>owner</var>, <var>is shared</var>,
+       and <var>response</var>'s <span data-x="concept-response-url">URL</span>.</p></li>
 
        <li><p>Run <var>processCustomFetchResponse</var> with <var>response</var> and
        <var>bodyBytes</var>.</p></li>
@@ -139247,7 +139426,7 @@ interface <dfn interface>SharedWorkerGlobalScope</dfn> : <span>WorkerGlobalScope
      </li>
     </ol>
 
-    <p>In both cases, let <var>onComplete</var> given <var>script</var> be the following steps:</p>
+    <p>In all cases, let <var>onComplete</var> given <var>script</var> be the following steps:</p>
 
     <ol>
      <li><p>If <var>script</var> is null or if <var>script</var>'s <span
@@ -139549,7 +139728,8 @@ interface <dfn interface>SharedWorkerGlobalScope</dfn> : <span>WorkerGlobalScope
 
   <pre><code class="idl">[Exposed=(Window,DedicatedWorker,SharedWorker)]
 interface <dfn interface>Worker</dfn> : <span>EventTarget</span> {
-  <span data-x="dom-Worker">constructor</span>((<code data-x="tt-trustedscripturl">TrustedScriptURL</code> or USVString) scriptURL, optional <span>WorkerOptions</span> options = {});
+  // scriptURL is a (TrustedScriptURL or USVString) value, or a <span>Module Source Object</span>
+  <span data-x="dom-Worker">constructor</span>(any scriptURL, optional <span>WorkerOptions</span> options = {});
 
   undefined <span data-x="dom-Worker-terminate">terminate</span>();
 
@@ -139574,6 +139754,11 @@ enum <dfn enum>WorkerType</dfn> { "classic", "module" };
     <p>Returns a new <code>Worker</code> object. <var>scriptURL</var> will be fetched and executed
     in the background, creating a new global environment for which <var>worker</var> represents the
     communication channel.</p>
+
+    <p><var>scriptURL</var> can also be a <span>Module Source Object</span> that was fetched from
+    a <span data-x="same origin">same-origin</span> URL, such as one obtained with <code
+    data-x="">import source</code>, in which case it is cloned into the new global environment
+    and imported there as a module.</p>
 
     <p><var>options</var> can contain the following values:</p>
 
@@ -139650,6 +139835,70 @@ enum <dfn enum>WorkerType</dfn> { "classic", "module" };
   <var>options</var>)</code></dfn> constructor steps are:</p>
 
   <ol>
+   <li>
+    <p>If <var>scriptURL</var> <span data-x="js-Object">is an Object</span> and
+    <span>GetModuleSourceRecord</span>(<var>scriptURL</var>) is a <span>Module Source Record</span>
+    <var>sourceRecord</var>:</p>
+
+    <ol>
+     <li><p>Let <var>outsideSettings</var> be <span>this</span>'s <span>relevant settings
+     object</span>.</p></li>
+
+     <li><p>Let <var>serializedSource</var> be ?
+     <span>StructuredSerialize</span>(<var>scriptURL</var>).</p></li>
+
+     <li><p>Let <var>hostData</var> be <var>sourceRecord</var>.[[HostDefined]].</p></li>
+
+     <li><p><span>Assert</span>: <var>hostData</var> is a <span>module source host
+     data</span>.</p></li>
+
+     <li><p>Let <var>outsidePort</var> be a <span>new</span> <code>MessagePort</code> in
+     <var>outsideSettings</var>'s <span data-x="environment settings object's
+     realm">realm</span>.</p></li>
+
+     <li><p>Set <var>outsidePort</var>'s <span>message event target</span> to
+     <span>this</span>.</p></li>
+
+     <li><p>Set <span>this</span>'s <span>outside port</span> to <var>outsidePort</var>.</p></li>
+
+     <li><p>Let <var>worker</var> be <span>this</span>.</p></li>
+
+     <li>
+      <p>Run this step <span>in parallel</span>:</p>
+
+      <ol>
+       <li><p><span>Run a worker</span> given <var>worker</var>, <var>hostData</var>'s <span
+       data-x="concept-module-source-host-data-base-url">base URL</span>,
+       <var>outsideSettings</var>, <var>outsidePort</var>, <var>options</var>,
+       <var>serializedSource</var>, and true if <var>hostData</var> is <span>rooted for</span>
+       <var>outsideSettings</var>, otherwise false.</p></li>
+      </ol>
+     </li>
+
+     <li><p>Return.</p></li>
+    </ol>
+
+    <p class="note">A worker created from a module source behaves as if the module source was
+    serialized into the worker and then imported there. It is a module worker regardless of
+    <var>options</var>["<code data-x="dom-WorkerOptions-type">type</code>"], and
+    <var>options</var>["<code data-x="dom-WorkerOptions-credentials">credentials</code>"] applies
+    to the modules it imports. Only a rooted module source can start a worker. As for a worker
+    script URL, its URL has to be <span>same origin</span> with <var>outsideSettings</var> or be a
+    <code data-x="data protocol">data:</code> URL, and is checked against the worker policy of
+    <var>outsideSettings</var>. A module source that is not rooted, such as a WebAssembly module
+    compiled from bytes, cannot start a worker, as a Content Security Policy cannot restrict
+    workers created from code that was not fetched.</p>
+
+    <p class="note">The response that the module source was fetched from is not available, so
+    the worker gets a clone of the <span data-x="concept-settings-object-policy-container">policy
+    container</span> of <var>outsideSettings</var> instead of one created from that response, as
+    for a worker created from a <code data-x="blob protocol">blob:</code> URL.</p>
+   </li>
+
+   <li><p>Set <var>scriptURL</var> to the result of <span
+   data-x="concept-idl-convert">converting</span> <var>scriptURL</var> to a <code
+   data-x="">(TrustedScriptURL or USVString)</code> value, rethrowing any exceptions.</p></li>
+
    <li><p>Let <var>compliantScriptURL</var> be the result of invoking the <span
    data-x="tt-getcompliantstring">get trusted type compliant string</span> algorithm with <code
    data-x="tt-trustedscripturl">TrustedScriptURL</code>, <span>this</span>'s <span>relevant global
