@@ -71125,17 +71125,15 @@ callback <dfn callback>BlobCallback</dfn> = undefined (<span>Blob</span>? blob);
   bitmap's <span data-x="concept-canvas-origin-clean">origin-clean</span> flag must be set to
   true.</p>
 
-  <p>A <code>canvas</code> element can have a rendering context bound to it. Initially, it does not
-  have a bound rendering context. To keep track of whether it has a rendering context or not, and
-  what kind of rendering context it is, a <code>canvas</code> also has a <dfn
+  <p>A <code>canvas</code> element has a <dfn data-x="concept-canvas-rendering-context">rendering
+  context</dfn>, which is either null or a <code>RenderingContext</code>, initially null. To keep
+  track of what kind of rendering context it has, a <code>canvas</code> element also has a <dfn
   data-x="concept-canvas-context-mode">canvas context mode</dfn>, which is initially <dfn
   data-x="concept-canvas-none">none</dfn> but can be changed to either <dfn
-  data-x="concept-canvas-placeholder">placeholder</dfn>, <dfn
-  data-x="concept-canvas-2d">2d</dfn>, <dfn
-  data-x="concept-canvas-bitmaprenderer">bitmaprenderer</dfn>, <dfn
-  data-x="concept-canvas-webgl">webgl</dfn>, <dfn
-  data-x="concept-canvas-webgl2">webgl2</dfn>, or <dfn
-  data-x="concept-canvas-webgpu">webgpu</dfn> by algorithms defined in this specification.</p>
+  data-x="concept-canvas-placeholder">placeholder</dfn>, <dfn data-x="concept-canvas-2d">2d</dfn>,
+  <dfn data-x="concept-canvas-bitmaprenderer">bitmaprenderer</dfn>, <dfn
+  data-x="concept-canvas-webgl">webgl</dfn>, <dfn data-x="concept-canvas-webgl2">webgl2</dfn>, or
+  <dfn data-x="concept-canvas-webgpu">webgpu</dfn> by algorithms defined in this specification.</p>
 
   <p>When its <span data-x="concept-canvas-context-mode">canvas context mode</span> is <span
   data-x="concept-canvas-none">none</span>, a <code>canvas</code> element has no rendering context,
@@ -71267,21 +71265,48 @@ callback <dfn callback>BlobCallback</dfn> = undefined (<span>Blob</span>? blob);
   <div w-nodev>
 
   <div algorithm>
-  <p>The <dfn method for="HTMLCanvasElement"><code
-  data-x="dom-canvas-getContext">getContext(<var>contextId</var>, <var>options</var>)</code></dfn>
-  method of the <code>canvas</code> element, when invoked, must run these steps:
+  <p>To <dfn>convert rendering context options</dfn>, given a string <var>contextId</var> and an
+  IDL value <var>options</var>:</p>
 
   <ol>
-   <li><p>If <var>options</var> is not an <span data-x="idl-object">object</span>, then set
+   <li><p>If <var>options</var> is not an <code data-x="idl-object">object</code>, then set
    <var>options</var> to null.</p></li>
 
    <li><p>Set <var>options</var> to the result of <span
    data-x="concept-idl-convert">converting</span> <var>options</var> to a JavaScript value.</p></li>
 
+   <li><p>If <var>contextId</var> is "<code data-x="canvas-context-2d">2d</code>", then return
+   the result of <span data-x="concept-idl-convert">converting</span> <var>options</var> to the
+   dictionary type <code>CanvasRenderingContext2DSettings</code>.</p></li>
+
+   <li><p>If <var>contextId</var> is "<code
+   data-x="canvas-context-bitmaprenderer">bitmaprenderer</code>", then return the result of <span
+   data-x="concept-idl-convert">converting</span> <var>options</var> to the dictionary type
+   <code>ImageBitmapRenderingContextSettings</code>.</p></li>
+
+   <li><p>If <var>contextId</var> is "<code data-x="canvas-context-webgl">webgl</code>" or "<code
+   data-x="canvas-context-webgl2">webgl2</code>", then return the result of <span
+   data-x="concept-idl-convert">converting</span> <var>options</var> to the dictionary type
+   <code>WebGLContextAttributes</code>.</p></li>
+
+   <li><p>Return null.</p></li>
+  </ol>
+  </div>
+
+  <div algorithm>
+  <p>The <dfn method for="HTMLCanvasElement"><code
+  data-x="dom-canvas-getContext">getContext(<var>contextId</var>, <var>options</var>)</code></dfn>
+  method steps are:</p>
+
+  <ol>
+   <li><p>Let <var>settings</var> be the result of <span data-x="convert rendering context
+   options">converting rendering context options</span> given <var>contextId</var> and
+   <var>options</var>.</p></li>
+
    <li>
-    <p>Run the steps in the cell of the following table whose column header matches this
-    <code>canvas</code> element's <span data-x="concept-canvas-context-mode">canvas context
-    mode</span> and whose row header matches <var>contextId</var>:</p>
+    <p>Run the steps in the cell of the following table whose column header matches
+    <span>this</span>'s <span data-x="concept-canvas-context-mode">context mode</span> and whose
+    row header matches <var>contextId</var>:</p>
 
     <table>
      <thead>
@@ -71300,16 +71325,18 @@ callback <dfn callback>BlobCallback</dfn> = undefined (<span>Blob</span>? blob);
        <td>
         <ol>
          <li><p>Let <var>context</var> be the result of running the <span>2D context
-         creation algorithm</span> given <span>this</span> and <var>options</var>.</p></li>
+         creation algorithm</span> given <span>this</span> and <var>settings</var>.</p></li>
 
-         <li><p>Set <span>this</span>'s <span data-x="concept-canvas-context-mode">context
-         mode</span> to <span data-x="concept-canvas-2d">2d</span>.</p></li>
+         <li><p>Set <span>this</span>'s <span data-x="concept-canvas-rendering-context">rendering
+         context</span> to <var>context</var> and its <span
+         data-x="concept-canvas-context-mode">context mode</span> to <span
+         data-x="concept-canvas-2d">2d</span>.</p></li>
 
          <li><p>Return <var>context</var>.</p></li>
         </ol>
        <td>
-        Return the same object as was returned the last time the method was invoked with this same
-        first argument.
+        Return <span>this</span>'s <span data-x="concept-canvas-rendering-context">rendering
+        context</span>.
        <td>
         Return null.
        <td>
@@ -71324,10 +71351,11 @@ callback <dfn callback>BlobCallback</dfn> = undefined (<span>Blob</span>? blob);
         <ol>
          <li><p>Let <var>context</var> be the result of running the
          <span><code>ImageBitmapRenderingContext</code> creation algorithm</span> given
-         <span>this</span> and <var>options</var>.</p></li>
+         <span>this</span> and <var>settings</var>.</p></li>
 
-         <li><p>Set <span>this</span>'s <span data-x="concept-canvas-context-mode">context
-         mode</span> to <span
+         <li><p>Set <span>this</span>'s <span data-x="concept-canvas-rendering-context">rendering
+         context</span> to <var>context</var> and its <span
+         data-x="concept-canvas-context-mode">context mode</span> to <span
          data-x="concept-canvas-bitmaprenderer">bitmaprenderer</span>.</p></li>
 
          <li><p>Return <var>context</var>.</p></li>
@@ -71335,8 +71363,8 @@ callback <dfn callback>BlobCallback</dfn> = undefined (<span>Blob</span>? blob);
        <td>
         Return null.
        <td>
-        Return the same object as was returned the last time the method was invoked with this same
-        first argument.
+        Return <span>this</span>'s <span data-x="concept-canvas-rendering-context">rendering
+        context</span>.
        <td>
         Return null.
        <td>
@@ -71350,11 +71378,17 @@ callback <dfn callback>BlobCallback</dfn> = undefined (<span>Blob</span>? blob);
        <td>
         <ol>
          <li><p>Let <var>context</var> be the result of following the instructions given in
-         the WebGL specifications' <i>Context Creation</i> sections. <ref>WEBGL</ref></p></li>
+         the WebGL specifications' <i>Context Creation</i> sections, given <var>settings</var>.
+         <ref>WEBGL</ref></p></li>
 
-         <li><p>If <var>context</var> is null, then return null; otherwise set <span>this</span>'s
-         <span data-x="concept-canvas-context-mode">context mode</span> to <span
-         data-x="concept-canvas-webgl">webgl</span> or <span
+         <li><p>If <var>context</var> is null, then return null.</p></li>
+
+         <li><p>Set <span>this</span>'s <span data-x="concept-canvas-rendering-context">rendering
+         context</span> to <var>context</var>.</p></li>
+
+         <li><p>If <var>contextId</var> is "<code data-x="canvas-context-webgl">webgl</code>", then
+         set <span>this</span>'s <span data-x="concept-canvas-context-mode">context mode</span> to
+         <span data-x="concept-canvas-webgl">webgl</span>; otherwise, set it to <span
          data-x="concept-canvas-webgl2">webgl2</span>.</p></li>
 
          <li><p>Return <var>context</var>.</p></li>
@@ -71364,8 +71398,13 @@ callback <dfn callback>BlobCallback</dfn> = undefined (<span>Blob</span>? blob);
        <td>
         Return null.
        <td>
-        Return the same object as was returned the last time the method was invoked with this same
-        first argument.
+        If <span>this</span>'s <span data-x="concept-canvas-context-mode">context mode</span> is
+        <span data-x="concept-canvas-webgl">webgl</span> and <var>contextId</var> is "<code
+        data-x="canvas-context-webgl">webgl</code>", or <span>this</span>'s <span
+        data-x="concept-canvas-context-mode">context mode</span> is <span
+        data-x="concept-canvas-webgl2">webgl2</span> and <var>contextId</var> is "<code
+        data-x="canvas-context-webgl2">webgl2</code>", then return <span>this</span>'s <span
+        data-x="concept-canvas-rendering-context">rendering context</span>; otherwise, return null.
        <td>
         Return null.
        <td>
@@ -71380,9 +71419,12 @@ callback <dfn callback>BlobCallback</dfn> = undefined (<span>Blob</span>? blob);
          href="https://gpuweb.github.io/gpuweb/#canvas-rendering">Canvas Rendering</a>
          section. <ref>WEBGPU</ref></p></li>
 
-         <li><p>If <var>context</var> is null, then return null; otherwise set
-         <span>this</span>'s <span data-x="concept-canvas-context-mode">context mode</span> to
-         <span data-x="concept-canvas-webgpu">webgpu</span>.</p></li>
+         <li><p>If <var>context</var> is null, then return null.</p></li>
+
+         <li><p>Set <span>this</span>'s <span data-x="concept-canvas-rendering-context">rendering
+         context</span> to <var>context</var> and its <span
+         data-x="concept-canvas-context-mode">context mode</span> to <span
+         data-x="concept-canvas-webgpu">webgpu</span>.</p></li>
 
          <li><p>Return <var>context</var>.</p></li>
         </ol>
@@ -71393,8 +71435,8 @@ callback <dfn callback>BlobCallback</dfn> = undefined (<span>Blob</span>? blob);
        <td>
         Return null.
        <td>
-        Return the same object as was returned the last time the method was invoked with this same
-        first argument.
+        Return <span>this</span>'s <span data-x="concept-canvas-rendering-context">rendering
+        context</span>.
        <td>
         Throw an <span>"<code>InvalidStateError</code>"</span> <code>DOMException</code>.
       <tr>
@@ -71970,14 +72012,11 @@ interface <dfn interface>Path2D</dfn> {
   <hr>
 
   <div algorithm>
-  <p>The <dfn>2D context creation algorithm</dfn>, which is passed a <var>target</var> (a
-  <code>canvas</code> element) and <var>options</var>, consists of running these steps:</p>
+  <p>The <dfn>2D context creation algorithm</dfn>, given a <code>canvas</code> element
+  <var>target</var> and a <code>CanvasRenderingContext2DSettings</code> dictionary
+  <var>settings</var>, is as follows:</p>
 
   <ol>
-   <li><p>Let <var>settings</var> be the result of <span
-   data-x="concept-idl-convert">converting</span> <var>options</var> to the dictionary type
-   <code>CanvasRenderingContext2DSettings</code>. (This can throw an exception.)</p></li>
-
    <li><p>Let <var>context</var> be a new <code>CanvasRenderingContext2D</code> object.</p></li>
 
    <li><p>Initialize <var>context</var>'s <code data-x="dom-context-2d-canvas">canvas</code>
@@ -71992,7 +72031,7 @@ interface <dfn interface>Path2D</dfn> {
    content attributes.</p></li>
 
    <li><p>Run the <span data-x="canvas-setting-init-bitmap">canvas settings output bitmap
-   initialization algorithm</span>, given <var>context</var> and <var>settings</var>.</li>
+   initialization algorithm</span>, given <var>context</var> and <var>settings</var>.</p></li>
 
    <li><p>Return <var>context</var>.</p></li>
   </ol>
@@ -77536,18 +77575,17 @@ dictionary <dfn dictionary>ImageBitmapRenderingContextSettings</dfn> {
   <hr>
 
   <div algorithm>
-  <p>The <dfn><code>ImageBitmapRenderingContext</code> creation algorithm</dfn>, which is passed a
-  <var>target</var> and <var>options</var>, consists of running these steps:</p>
+  <p>The <dfn><code>ImageBitmapRenderingContext</code> creation algorithm</dfn>, given a
+  <code>canvas</code> element or <code>OffscreenCanvas</code> object <var>target</var> and an
+  <code>ImageBitmapRenderingContextSettings</code> dictionary <var>settings</var>, is as
+  follows:</p>
 
   <ol>
-   <li><p>Let <var>settings</var> be the result of <span
-   data-x="concept-idl-convert">converting</span> <var>options</var> to the dictionary type
-   <code>ImageBitmapRenderingContextSettings</code>. (This can throw an exception.)</p></li>
-
    <li><p>Let <var>context</var> be a new <code>ImageBitmapRenderingContext</code> object.</p></li>
 
-   <li><p>Initialize <var>context</var>'s <code data-x="dom-context-2d-canvas">canvas</code>
-   attribute to point to <var>target</var>.</p></li>
+   <li><p>Initialize <var>context</var>'s <code
+   data-x="dom-ImageBitmapRenderingContext-canvas">canvas</code> attribute to point to
+   <var>target</var>.</p></li>
 
    <li><p>Set <var>context</var>'s <span
    data-x="concept-ImageBitmapRenderingContext-output-bitmap">output bitmap</span> to the same
@@ -77557,7 +77595,7 @@ dictionary <dfn dictionary>ImageBitmapRenderingContextSettings</dfn> {
    bitmap</span> with <var>context</var>.</p></li>
 
    <li><p>Initialize <var>context</var>'s <span
-   data-x="concept-ImageBitmapRenderingContext-alpha">alpha</span> flag to true.
+   data-x="concept-ImageBitmapRenderingContext-alpha">alpha</span> flag to true.</p></li>
 
    <li>
     <p>Process each of the members of <var>settings</var> as follows:</p>
@@ -77707,10 +77745,11 @@ interface <dfn interface>OffscreenCanvas</dfn> : <span>EventTarget</span> {
   data-x="offscreencanvas-inherited-direction">inherited direction</dfn> set when
   the <code>OffscreenCanvas</code> is created.</p>
 
-  <p>An <code>OffscreenCanvas</code> object can have a rendering context bound to it. Initially,
-  it does not have a bound rendering context. To keep track of whether it has a rendering context
-  or not, and what kind of rendering context it is, an <code>OffscreenCanvas</code> object also
-  has a <dfn data-x="offscreencanvas-context-mode">context mode</dfn>, which is initially <dfn
+  <p>An <code>OffscreenCanvas</code> object has a <dfn
+  data-x="offscreencanvas-rendering-context">rendering context</dfn>, which is either null or an
+  <code>OffscreenRenderingContext</code>, initially null. To keep track of what kind of rendering
+  context it has, an <code>OffscreenCanvas</code> object also has a <dfn
+  data-x="offscreencanvas-context-mode">context mode</dfn>, which is initially <dfn
   data-x="offscreencanvas-context-none">none</dfn> but can be changed to either <dfn
   data-x="offscreencanvas-context-2d">2d</dfn>, <dfn
   data-x="offscreencanvas-context-bitmaprenderer">bitmaprenderer</dfn>, <dfn
@@ -77829,20 +77868,17 @@ interface <dfn interface>OffscreenCanvas</dfn> : <span>EventTarget</span> {
   <div algorithm>
   <p>The <dfn method for="OffscreenCanvas"><code
   data-x="dom-OffscreenCanvas-getContext">getContext(<var>contextId</var>,
-  <var>options</var>)</code></dfn> method of an <code>OffscreenCanvas</code> object, when invoked,
-  must run these steps:</p>
+  <var>options</var>)</code></dfn> method steps are:</p>
 
   <ol>
-   <li><p>If <var>options</var> is not an <span data-x="idl-object">object</span>, then set
-   <var>options</var> to null.</p></li>
-
-   <li><p>Set <var>options</var> to the result of <span
-   data-x="concept-idl-convert">converting</span> <var>options</var> to a JavaScript value.</p></li>
+   <li><p>Let <var>settings</var> be the result of <span data-x="convert rendering context
+   options">converting rendering context options</span> given <var>contextId</var> and
+   <var>options</var>.</p></li>
 
    <li>
-    <p>Run the steps in the cell of the following table whose column header matches this
-    <code>OffscreenCanvas</code> object's <span data-x="offscreencanvas-context-mode">context
-    mode</span> and whose row header matches <var>contextId</var>:</p>
+    <p>Run the steps in the cell of the following table whose column header matches
+    <span>this</span>'s <span data-x="offscreencanvas-context-mode">context mode</span> and whose
+    row header matches <var>contextId</var>:</p>
 
     <table>
      <thead>
@@ -77862,16 +77898,18 @@ interface <dfn interface>OffscreenCanvas</dfn> : <span>EventTarget</span> {
         <ol>
          <li><p>Let <var>context</var> be the result of running the
          <span>offscreen 2D context creation algorithm</span> given
-         <span>this</span> and <var>options</var>.</p></li>
+         <span>this</span> and <var>settings</var>.</p></li>
 
-         <li><p>Set <span>this</span>'s <span data-x="offscreencanvas-context-mode">context
-         mode</span> to <span data-x="offscreencanvas-context-2d">2d</span>.</p></li>
+         <li><p>Set <span>this</span>'s <span
+         data-x="offscreencanvas-rendering-context">rendering context</span> to <var>context</var>
+         and its <span data-x="offscreencanvas-context-mode">context mode</span> to <span
+         data-x="offscreencanvas-context-2d">2d</span>.</p></li>
 
          <li><p>Return <var>context</var>.</p></li>
         </ol>
        <td>
-        Return the same object as was returned the last time the method was invoked with this same
-        first argument.
+        Return <span>this</span>'s <span data-x="offscreencanvas-rendering-context">rendering
+        context</span>.
        <td>
         Return null.
        <td>
@@ -77886,10 +77924,11 @@ interface <dfn interface>OffscreenCanvas</dfn> : <span>EventTarget</span> {
         <ol>
          <li><p>Let <var>context</var> be the result of running the
          <span><code>ImageBitmapRenderingContext</code> creation
-         algorithm</span> given <span>this</span> and <var>options</var>.</p></li>
+         algorithm</span> given <span>this</span> and <var>settings</var>.</p></li>
 
-         <li><p>Set <span>this</span>'s <span data-x="offscreencanvas-context-mode">context
-         mode</span> to <span
+         <li><p>Set <span>this</span>'s <span
+         data-x="offscreencanvas-rendering-context">rendering context</span> to <var>context</var>
+         and its <span data-x="offscreencanvas-context-mode">context mode</span> to <span
          data-x="offscreencanvas-context-bitmaprenderer">bitmaprenderer</span>.</p></li>
 
          <li><p>Return <var>context</var>.</p></li>
@@ -77897,8 +77936,8 @@ interface <dfn interface>OffscreenCanvas</dfn> : <span>EventTarget</span> {
        <td>
         Return null.
        <td>
-        Return the same object as was returned the last time the method was invoked with this same
-        first argument.
+        Return <span>this</span>'s <span data-x="offscreencanvas-rendering-context">rendering
+        context</span>.
        <td>
         Return null.
        <td>
@@ -77911,11 +77950,19 @@ interface <dfn interface>OffscreenCanvas</dfn> : <span>EventTarget</span> {
        <td>
         <ol>
          <li><p>Let <var>context</var> be the result of following the instructions given in the
-         WebGL specifications' <i>Context Creation</i> sections. <ref>WEBGL</ref></p></li>
+         WebGL specifications' <i>Context Creation</i> sections, given <var>settings</var>.
+         <ref>WEBGL</ref></p></li>
 
-         <li><p>If <var>context</var> is null, then return null; otherwise set
-         <span>this</span>'s <span data-x="offscreencanvas-context-mode">context
-         mode</span> to <span data-x="offscreencanvas-context-webgl">webgl</span> or <span
+         <li><p>If <var>context</var> is null, then return null.</p></li>
+
+         <li><p>Set <span>this</span>'s <span
+         data-x="offscreencanvas-rendering-context">rendering context</span> to
+         <var>context</var>.</p></li>
+
+         <li><p>If <var>contextId</var> is "<code
+         data-x="offscreen-context-type-webgl">webgl</code>", then set <span>this</span>'s <span
+         data-x="offscreencanvas-context-mode">context mode</span> to <span
+         data-x="offscreencanvas-context-webgl">webgl</span>; otherwise, set it to <span
          data-x="offscreencanvas-context-webgl2">webgl2</span>.</p></li>
 
          <li><p>Return <var>context</var>.</p></li>
@@ -77925,8 +77972,14 @@ interface <dfn interface>OffscreenCanvas</dfn> : <span>EventTarget</span> {
        <td>
         Return null.
        <td>
-        Return the same value as was returned the last time the method was invoked with this same
-        first argument.
+        If <span>this</span>'s <span data-x="offscreencanvas-context-mode">context mode</span> is
+        <span data-x="offscreencanvas-context-webgl">webgl</span> and <var>contextId</var> is
+        "<code data-x="offscreen-context-type-webgl">webgl</code>", or <span>this</span>'s <span
+        data-x="offscreencanvas-context-mode">context mode</span> is <span
+        data-x="offscreencanvas-context-webgl2">webgl2</span> and <var>contextId</var> is "<code
+        data-x="offscreen-context-type-webgl2">webgl2</code>", then return <span>this</span>'s
+        <span data-x="offscreencanvas-rendering-context">rendering context</span>; otherwise, return
+        null.
        <td>
         Return null.
        <td>
@@ -77940,8 +77993,11 @@ interface <dfn interface>OffscreenCanvas</dfn> : <span>EventTarget</span> {
          href="https://gpuweb.github.io/gpuweb/#canvas-rendering">Canvas Rendering</a> section.
          <ref>WEBGPU</ref></p></li>
 
-         <li><p>If <var>context</var> is null, then return null; otherwise set <span>this</span>'s
-         <span data-x="offscreencanvas-context-mode">context mode</span> to <span
+         <li><p>If <var>context</var> is null, then return null.</p></li>
+
+         <li><p>Set <span>this</span>'s <span
+         data-x="offscreencanvas-rendering-context">rendering context</span> to <var>context</var>
+         and its <span data-x="offscreencanvas-context-mode">context mode</span> to <span
          data-x="offscreencanvas-context-webgpu">webgpu</span>.</p></li>
 
          <li><p>Return <var>context</var>.</p></li>
@@ -77953,8 +78009,8 @@ interface <dfn interface>OffscreenCanvas</dfn> : <span>EventTarget</span> {
        <td>
         Return null.
        <td>
-        Return the same value as was returned the last time the method was invoked with this same
-        first argument.
+        Return <span>this</span>'s <span data-x="offscreencanvas-rendering-context">rendering
+        context</span>.
        <td>
         Throw an <span>"<code>InvalidStateError</code>"</span> <code>DOMException</code>.
     </table>
@@ -78196,18 +78252,11 @@ interface <dfn interface>OffscreenCanvasRenderingContext2D</dfn> {
   <div w-nodev>
 
   <div algorithm>
-  <p>The <dfn>offscreen 2D context creation algorithm</dfn>, which is passed a
-  <var>target</var> (an <code>OffscreenCanvas</code> object) and optionally some arguments,
-  consists of running the following steps:</p>
+  <p>The <dfn>offscreen 2D context creation algorithm</dfn>, given an <code>OffscreenCanvas</code>
+  object <var>target</var> and a <code>CanvasRenderingContext2DSettings</code> dictionary
+  <var>settings</var>, is as follows:</p>
 
   <ol>
-   <li><p>If the algorithm was passed some arguments, let <var>arg</var> be the first such
-   argument. Otherwise, let <var>arg</var> be undefined.</p></li>
-
-   <li><p>Let <var>settings</var> be the result of <span
-   data-x="concept-idl-convert">converting</span> <var>arg</var> to the dictionary type
-   <code>CanvasRenderingContext2DSettings</code>. (This can throw an exception.)</p></li>
-
    <li><p>Let <var>context</var> be a new <code>OffscreenCanvasRenderingContext2D</code>
    object.</p></li>
 
@@ -78215,7 +78264,7 @@ interface <dfn interface>OffscreenCanvasRenderingContext2D</dfn> {
    <var>target</var>.</p></li>
 
    <li><p>Run the <span data-x="canvas-setting-init-bitmap">canvas settings output bitmap
-   initialization algorithm</span>, given <var>context</var> and <var>settings</var>.</li>
+   initialization algorithm</span>, given <var>context</var> and <var>settings</var>.</p></li>
 
    <li><p>Set <var>context</var>'s <span>output bitmap</span> to a newly created bitmap with the
    dimensions specified by the <code data-x="dom-OffscreenCanvas-width">width</code> and <code
