@@ -124943,10 +124943,8 @@ import "https://example.com/foo/../module2.mjs";</code></pre>
    <li><p>Let <var>task source</var> be <var>task</var>'s <span
    data-x="concept-task-source">source</span>.</p></li>
 
-   <li><p>Let <var>old stack</var> be a copy of the <span>JavaScript execution context
-   stack</span>.</p></li>
-
-   <li><p>Empty the <span>JavaScript execution context stack</span>.</p></li>
+   <li><p><span>Assert</span>: the <span>JavaScript execution context stack</span> is
+   empty.</p></li>
 
    <li>
     <p><span>Perform a microtask checkpoint</span>.</p>
@@ -124962,19 +124960,10 @@ import "https://example.com/foo/../module2.mjs";</code></pre>
      <li><p>Wait until the condition <var>goal</var> is met.</p></li>
 
      <li>
-      <p><span>Queue a task</span> on <var>task source</var> to:</p>
+      <p><span>Queue a task</span> on <var>task source</var> to perform any steps that appear after
+      this <span>spin the event loop</span> instance in the original algorithm.</p>
 
-      <ol>
-       <li><p>Replace the <span>JavaScript execution context stack</span> with <var>old
-       stack</var>.</p></li>
-
-       <li>
-        <p>Perform any steps that appear after this <span>spin the event loop</span> instance in the
-        original algorithm.</p>
-
-        <p class="note">This resumes <var>task</var>.</p>
-       </li>
-      </ol>
+      <p class="note">This resumes <var>task</var>.</p>
      </li>
     </ol>
    </li>
@@ -125012,11 +125001,6 @@ import "https://example.com/foo/../module2.mjs";</code></pre>
    <ol>
     <li><p>Do something.</p></li>
 
-    <li><p>Let <var>old stack</var> be a copy of the <span>JavaScript execution context
-    stack</span>.</p></li>
-
-    <li><p>Empty the <span>JavaScript execution context stack</span>.</p></li>
-
     <li><p><span>Perform a microtask checkpoint</span>.</p></li>
 
     <li>
@@ -125025,16 +125009,8 @@ import "https://example.com/foo/../module2.mjs";</code></pre>
      <ol>
       <li><p>Wait until awesomeness happens.</p></li>
 
-      <li>
-       <p><span>Queue a task</span> on the task source in which "do something" was done to:</p>
-
-       <ol>
-        <li><p>Replace the <span>JavaScript execution context stack</span> with <var>old
-        stack</var>.</p></li>
-
-        <li><p>Do something else.</p></li>
-       </ol>
-      </li>
+      <li><p><span>Queue a task</span> on the task source in which "do something" was done to do
+      something else.</p></li>
      </ol>
     </li>
    </ol>
@@ -125081,18 +125057,11 @@ import "https://example.com/foo/../module2.mjs";</code></pre>
      <ol>
       <li><p>Do parallel thing 1.</p></li>
 
-      <li><p>Let <var>old stack</var> be null.</p></li>
-
       <li>
        <p><span>Queue a task</span> on the <span>DOM manipulation task source</span> to:</p>
 
        <ol>
         <li><p>Do task thing 1.</p></li>
-
-        <li><p>Set <var>old stack</var> to a copy of the <span>JavaScript execution context
-        stack</span>.</p></li>
-
-        <li><p>Empty the <span>JavaScript execution context stack</span>.</p></li>
 
         <li><p><span>Perform a microtask checkpoint</span>.</p></li>
        </ol>
@@ -125100,16 +125069,8 @@ import "https://example.com/foo/../module2.mjs";</code></pre>
 
       <li><p>Wait until awesomeness happens.</p></li>
 
-      <li>
-       <p><span>Queue a task</span> on the <span>DOM manipulation task source</span> to:</p>
-
-       <ol>
-        <li><p>Replace the <span>JavaScript execution context stack</span> with <var>old
-        stack</var>.</p></li>
-
-        <li><p>Do task thing 2.</p></li>
-       </ol>
-      </li>
+      <li><p><span>Queue a task</span> on the <span>DOM manipulation task source</span> to do task
+      thing 2.</p></li>
 
       <li><p>Do parallel thing 2.</p></li>
      </ol>
@@ -126964,8 +126925,8 @@ document.body.appendChild(frame)</code></pre>
    return.</p></li>
 
    <li><p>Run the tokenizer, processing resulting tokens as they are emitted, and stopping when the
-   tokenizer reaches the <span>explicit "EOF" character</span> or <span data-x="spin the event
-   loop">spins the event loop</span>.</p></li>
+   tokenizer reaches the <span>explicit "EOF" character</span> or when the processing of the
+   tokenizer is aborted by the tree construction stage.</p></li>
   </ol>
   </div>
 
@@ -151180,6 +151141,31 @@ document.body.appendChild(text);
      </dd>
 
 
+     <dt>If the <span>JavaScript execution context stack</span> is not empty:</dt>
+
+     <dd>
+      <p><span>Queue a global task</span> on the <span>DOM manipulation task source</span> given the
+      parser's <code>Document</code>'s <span>relevant global object</span> to perform the following
+      steps:</p>
+
+      <ol>
+       <li><p><span>Execute the pending parsing-blocking scripts</span> for this parser.</p></li>
+
+       <li><p>If this parser's <span data-x="parser-aborted">aborted</span> is false, then have this
+       parser's tokenizer process the characters in its <span>input stream</span>, processing
+       resulting tokens as they are emitted, until it has consumed all of them or the processing of
+       the tokenizer is aborted, and then <span>flush pending text</span>.</p></li>
+      </ol>
+
+      <p>Set the <span>parser pause flag</span> to true, and abort the processing of the tokenizer,
+      yielding control back to the caller.</p>
+
+      <p class="note">This branch is reached when <code
+      data-x="dom-document-write">document.write()</code> is invoked by script that this parser is
+      not executing, such as a timer callback.</p>
+     </dd>
+
+
      <dt>Otherwise:</dt>
 
      <dd><p><span>Execute the pending parsing-blocking scripts</span> for this parser.</p></dd>
@@ -152651,7 +152637,8 @@ document.body.appendChild(text);
      document has finished parsing</span> is not empty, then <span>queue a global task</span> on the
      <span>DOM manipulation task source</span> given the parser's <span>script target
      document</span>'s <span>relevant global object</span> to <span>execute the deferred
-     scripts</span> given the parser's <code>Document</code>.</p></li>
+     scripts</span> given the parser's <code>Document</code>, the parser's <span>script target
+     document</span>'s <span>relevant global object</span>, and null.</p></li>
 
      <li><p>Return.</p></li>
     </ol>
@@ -152661,14 +152648,14 @@ document.body.appendChild(text);
     apply in the <span>fragment case</span>.</p>
    </li>
 
-   <li><p><span>Execute the deferred scripts</span> given the parser's
-   <code>Document</code>.</p></li>
-
    <li>
-    <p><span>Queue a global task</span> on the <span>DOM manipulation task source</span> given the
-    <code>Document</code>'s <span>relevant global object</span> to run the following substeps:</p>
+    <p><span>Execute the deferred scripts</span> given the parser's <code>Document</code>, the
+    <code>Document</code>'s <span>relevant global object</span>, and the following steps:</p>
 
     <ol>
+     <li><p>If the <span>JavaScript execution context stack</span> is empty, then <span>perform a
+     microtask checkpoint</span>.</p></li>
+
      <li><p>Set the <code>Document</code>'s <span>load timing info</span>'s <span>DOM content loaded
      event start time</span> to the <span>current high resolution time</span> given the
      <code>Document</code>'s <span>relevant global object</span>.</p></li>
@@ -152695,80 +152682,100 @@ document.body.appendChild(text);
      is "<code data-x="navigation-status-pending" >pending</code>", and <span
      data-x="navigation-status-url">url</span> is the <code>Document</code> object's <span
      data-x="concept-document-url">URL</span>.</p></li>
+
+     <li>
+      <p><span>In parallel</span>:</p>
+
+      <ol>
+       <li><p>Wait until the <span>set of scripts that will execute as soon as possible</span> and
+       the <span>list of scripts that will execute in order as soon as possible</span> are
+       empty.</p></li> <!-- this step is not redundant with the next one, since <script> nodes
+       delay the load event of the document they are in, but they might change document between
+       being added to one document's set/list and executing those scripts, so they might be
+       delaying another document but still be in this document's set/list. -->
+
+       <li><p>Wait until there is nothing that <dfn data-x="delay the load event">delays the load
+       event</dfn> in the <code>Document</code>.</p></li>
+
+       <li>
+        <p><span>Queue a global task</span> on the <span>DOM manipulation task source</span> given
+        the <code>Document</code>'s <span>relevant global object</span> to run the following
+        steps:</p>
+
+        <ol>
+         <li>
+          <p><span>Queue a global task</span> on the <span>DOM manipulation task source</span>
+          given the <code>Document</code>'s <span>relevant global object</span> to run the
+          following steps:</p>
+
+          <ol>
+           <li><p><span>Update the current document readiness</span> to "<code
+           data-x="">complete</code>".</p></li>
+
+           <li><p>If the <code>Document</code> object's <span
+           data-x="concept-document-bc">browsing context</span> is null, then abort these
+           steps.</p></li>
+
+           <li><p>Let <var>window</var> be the <code>Document</code>'s <span>relevant global
+           object</span>.</p></li>
+
+           <li><p>Set the <code>Document</code>'s <span>load timing info</span>'s <span>load event
+           start time</span> to the <span>current high resolution time</span> given
+           <var>window</var>.</p></li>
+
+           <li><p><span data-x="concept-event-fire">Fire an event</span> named <code
+           data-x="event-load">load</code> at <var>window</var>, with <i>legacy target override
+           flag</i> set.</p></li>
+
+           <li><p>Invoke <span>WebDriver BiDi load complete</span> with the
+           <code>Document</code>'s <span data-x="concept-document-bc">browsing context</span>, and
+           a new <span>WebDriver BiDi navigation status</span> whose <span
+           data-x="navigation-status-id">id</span> is the <code>Document</code> object's <span
+           data-x="concept-document-navigation-id">during-loading navigation ID for WebDriver
+           BiDi</span>, <span data-x="navigation-status-status">status</span> is "<code
+           data-x="navigation-status-complete">complete</code>", and <span
+           data-x="navigation-status-url">url</span> is the <code>Document</code> object's <span
+           data-x="concept-document-url">URL</span>.</p></li>
+
+           <li><p>Set the <code>Document</code> object's <span
+           data-x="concept-document-navigation-id">during-loading navigation ID for WebDriver
+           BiDi</span> to null.</p></li>
+
+           <li><p>Set the <code>Document</code>'s <span>load timing info</span>'s <span>load event
+           end time</span> to the <span>current high resolution time</span> given
+           <var>window</var>.</p></li>
+
+           <li><p><span>Assert</span>: <code>Document</code>'s <span>page showing</span> is
+           false.</p></li>
+
+           <li><p>Set the <code>Document</code>'s <span>page showing</span> to true.</p></li>
+
+           <li><p><span>Fire a page transition event</span> named <code
+           data-x="event-pageshow">pageshow</code> at <var>window</var> with false.</p></li>
+
+           <li><p><span>Completely finish loading</span> the <code>Document</code>.</p></li>
+
+           <li><p><span>Queue the navigation timing entry</span> for the
+           <code>Document</code>.</p></li>
+          </ol>
+         </li>
+
+         <li><p>If the <code>Document</code>'s <span>print when loaded</span> flag is set, then run
+         the <span>printing steps</span>.</p></li>
+
+         <li><p>The <code>Document</code> is now <dfn>ready for post-load tasks</dfn>.</p></li>
+        </ol>
+       </li>
+      </ol>
+     </li>
     </ol>
    </li>
-
-   <li><p><span>Spin the event loop</span> until the <span>set of scripts that will execute as soon
-   as possible</span> and the <span>list of scripts that will execute in order as soon as
-   possible</span> are empty.</p></li> <!-- this step is not redundant with the next one, since
-   <script> nodes delay the load event of the document they are in, but they might change document
-   between being added to one document's set/list and executing those scripts, so they might be
-   delaying another document but still be in this document's set/list. -->
-
-   <li><p><span>Spin the event loop</span> until there is nothing that <dfn data-x="delay the load
-   event">delays the load event</dfn> in the <code>Document</code>.</p></li>
-
-   <li>
-    <p><span>Queue a global task</span> on the <span>DOM manipulation task source</span> given the
-    <code>Document</code>'s <span>relevant global object</span> to run the following steps:</p>
-
-    <ol>
-     <li><p><span>Update the current document readiness</span> to "<code
-     data-x="">complete</code>".</p></li>
-
-     <li><p>If the <code>Document</code> object's <span data-x="concept-document-bc">browsing
-     context</span> is null, then abort these steps.</p></li>
-
-     <li><p>Let <var>window</var> be the <code>Document</code>'s <span>relevant global
-     object</span>.</p></li>
-
-     <li><p>Set the <code>Document</code>'s <span>load timing info</span>'s <span>load event start
-     time</span> to the <span>current high resolution time</span> given <var>window</var>.</p></li>
-
-     <li><p><span data-x="concept-event-fire">Fire an event</span> named <code
-     data-x="event-load">load</code> at <var>window</var>, with <i>legacy target override
-     flag</i> set.</p></li>
-
-     <li><p>Invoke <span>WebDriver BiDi load complete</span> with the <code>Document</code>'s <span
-     data-x="concept-document-bc">browsing context</span>, and a new <span>WebDriver BiDi
-     navigation status</span> whose <span data-x="navigation-status-id">id</span> is the
-     <code>Document</code> object's <span data-x="concept-document-navigation-id">during-loading
-     navigation ID for WebDriver BiDi</span>, <span data-x="navigation-status-status">status</span>
-     is "<code data-x="navigation-status-complete">complete</code>", and <span
-     data-x="navigation-status-url">url</span> is the <code>Document</code> object's <span
-     data-x="concept-document-url">URL</span>.</p></li>
-
-     <li><p>Set the <code>Document</code> object's <span
-     data-x="concept-document-navigation-id">during-loading navigation ID for WebDriver BiDi</span>
-     to null.</p></li>
-
-     <li><p>Set the <code>Document</code>'s <span>load timing info</span>'s <span>load event end
-     time</span> to the <span>current high resolution time</span> given <var>window</var>.</p></li>
-
-     <li><p><span>Assert</span>: <code>Document</code>'s <span>page showing</span> is
-     false.</p></li>
-
-     <li><p>Set the <code>Document</code>'s <span>page showing</span> to true.</p></li>
-
-     <li><p><span>Fire a page transition event</span> named <code
-     data-x="event-pageshow">pageshow</code> at <var>window</var> with false.</p></li>
-
-     <li><p><span>Completely finish loading</span> the <code>Document</code>.</p></li>
-
-     <li><p><span>Queue the navigation timing entry</span> for the <code>Document</code>.</p></li>
-    </ol>
-   </li>
-
-   <li><p>If the <code>Document</code>'s <span>print when loaded</span> flag is set, then run the
-   <span>printing steps</span>.</p></li>
-
-   <li><p>The <code>Document</code> is now <dfn>ready for post-load tasks</dfn>.</p></li>
   </ol>
   </div>
 
   <div algorithm>
-  <p>To <dfn>execute the deferred scripts</dfn> given a <code>Document</code>
-  <var>document</var>:</p>
+  <p>To <dfn>execute the deferred scripts</dfn> given a <code>Document</code> <var>document</var>,
+  a <span>global object</span> <var>global</var>, and an algorithm-or-null <var>steps</var>:</p>
 
   <ol>
    <li>
@@ -152776,20 +152783,40 @@ document.body.appendChild(text);
     finished parsing</span> is not empty:</p>
 
     <ol>
-     <li><p><span>Spin the event loop</span> until the first <code>script</code> in
-     <var>document</var>'s <span>list of scripts that will execute when the document has finished
-     parsing</span> has its <span>ready to be parser-executed</span> set to true <em>and</em>
-     <var>document</var> <span>has no style sheet that is blocking scripts</span>.</p></li>
+     <li><p>Let <var>script</var> be the first <code>script</code> in <var>document</var>'s
+     <span>list of scripts that will execute when the document has finished parsing</span>.</p></li>
 
-     <li><p><span>Execute the script element</span> given by the first <code>script</code> in
-     <var>document</var>'s <span>list of scripts that will execute when the document has finished
-     parsing</span>.</p></li>
+     <li>
+      <p>If <var>script</var>'s <span>ready to be parser-executed</span> is false or
+      <var>document</var> <span>has a style sheet that is blocking scripts</span>, then:</p>
+
+      <ol>
+       <li>
+        <p><span>In parallel</span>:</p>
+
+        <ol>
+         <li><p>Wait until <var>script</var>'s <span>ready to be parser-executed</span> is true and
+         <var>document</var> <span>has no style sheet that is blocking scripts</span>.</p></li>
+
+         <li><p><span>Queue a global task</span> on the <span>DOM manipulation task source</span>
+         given <var>global</var> to <span>execute the deferred scripts</span> given
+         <var>document</var>, <var>global</var>, and <var>steps</var>.</p></li>
+        </ol>
+       </li>
+
+       <li><p>Return.</p></li>
+      </ol>
+     </li>
+
+     <li><p><span>Execute the script element</span> <var>script</var>.</p></li>
 
      <li><p>Remove the first <code>script</code> element from <var>document</var>'s <span>list of
      scripts that will execute when the document has finished parsing</span> (i.e. shift out the
      first entry in the list).</p></li>
     </ol>
    </li>
+
+   <li><p>If <var>steps</var> is non-null, then run <var>steps</var>.</p></li>
   </ol>
   </div>
 
