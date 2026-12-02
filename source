@@ -119990,7 +119990,8 @@ document.querySelector("button").addEventListener("click", bound);
   <div algorithm>
   <p>To <dfn>load a module source</dfn> given a <span>Module Source Record</span>
   <var>sourceRecord</var>, an <span>environment settings object</span> <var>settingsObject</var>,
-  and a <span>script fetch options</span> <var>originalFetchOptions</var>:</p>
+  a <span>script fetch options</span> <var>originalFetchOptions</var>, and an optional boolean
+  <var>policyChecked</var> (default false):</p>
 
   <ol>
    <li><p>Let <var>moduleMap</var> be <var>settingsObject</var>'s <span
@@ -120013,9 +120014,10 @@ document.querySelector("button").addEventListener("click", bound);
     <p>If <var>hostData</var> is <span>rooted for</span> <var>settingsObject</var>:</p>
 
     <ol>
-     <li><p>If <span>loading a module source URL is blocked by Content Security Policy</span>
-     given <var>hostData</var>'s <span data-x="concept-module-source-host-data-base-url">base
-     URL</span>, "<code data-x="">script</code>", and <var>settingsObject</var>, then throw a
+     <li><p>If <var>policyChecked</var> is false and <span>loading a module source URL is blocked
+     by Content Security Policy</span> given <var>hostData</var>'s <span
+     data-x="concept-module-source-host-data-base-url">base URL</span>, "<code
+     data-x="">script</code>", and <var>settingsObject</var>, then throw a
      <code>TypeError</code>.</p></li>
     </ol>
    </li>
@@ -139263,21 +139265,17 @@ interface <dfn interface>SharedWorkerGlobalScope</dfn> : <span>WorkerGlobalScope
      abort these steps.</p></li>
 
      <li>
-      <p>If <var>url</var>'s <span data-x="concept-url-origin">origin</span> is not <span>same
-      origin</span> with <var>outside settings</var>'s <span
-      data-x="concept-settings-object-origin">origin</span>, and <var>url</var>'s <span
-      data-x="concept-url-scheme">scheme</span> is not "<code data-x="">data</code>", then run
+      <p>If <span>loading a module source URL is blocked by Content Security Policy</span> given
+      <var>url</var>, <var>destination</var>, and <var>outside settings</var>, then run
       <var>onComplete</var> given null, and abort these steps.</p>
 
-      <p class="note">This is the restriction that applies to a worker script URL, whose request
-      has its <span data-x="concept-request-mode">mode</span> set to "<code
-      data-x="">same-origin</code>". A module source that was fetched from another origin can be
-      imported by a worker, but cannot be the script the worker is created from.</p>
+      <p class="note">Unlike a worker script URL, whose request has its <span
+      data-x="concept-request-mode">mode</span> set to "<code data-x="">same-origin</code>",
+      <var>url</var> is not required to be <span>same origin</span> with <var>outside
+      settings</var>. The module source was fetched by the origin of <var>outside settings</var>,
+      and no response from <var>url</var> determines the policy container or service worker of the
+      worker, which are those of <var>outside settings</var>.</p>
      </li>
-
-     <li><p>If <span>loading a module source URL is blocked by Content Security Policy</span>
-     given <var>url</var>, <var>destination</var>, and <var>outside settings</var>, then run
-     <var>onComplete</var> given null, and abort these steps.</p></li>
 
      <li><p>Set <var>worker global scope</var>'s <span
      data-x="concept-WorkerGlobalScope-type">type</span> to "<code
@@ -139319,10 +139317,16 @@ interface <dfn interface>SharedWorkerGlobalScope</dfn> : <span>WorkerGlobalScope
      If this throws an exception, then run <var>onComplete</var> given null, and abort these
      steps.</p></li>
 
-     <li><p>Let <var>moduleScript</var> be the result of <span data-x="load a module
-     source">loading the module source</span> <span>GetModuleSourceRecord</span>(<var>source</var>)
-     given <var>inside settings</var> and the <span>default script fetch options</span>. If this
-     throws an exception, then run <var>onComplete</var> given null, and abort these steps.</p></li>
+     <li>
+      <p>Let <var>moduleScript</var> be the result of <span data-x="load a module source">loading
+      the module source</span> <span>GetModuleSourceRecord</span>(<var>source</var>) given
+      <var>inside settings</var>, the <span>default script fetch options</span>, and true. If this
+      throws an exception, then run <var>onComplete</var> given null, and abort these steps.</p>
+
+      <p class="note">The module source was already checked against the worker policy of
+      <var>outside settings</var>. As for the script of a module worker that is fetched from its
+      URL, it is not also checked against the script policy of the worker itself.</p>
+     </li>
 
      <li>
       <p>Set <var>moduleScript</var>'s <span data-x="concept-script-script-fetch-options">fetch
@@ -139885,9 +139889,8 @@ enum <dfn enum>WorkerType</dfn> { "classic", "module" };
     <var>options</var>["<code data-x="dom-WorkerOptions-type">type</code>"], and
     <var>options</var>["<code data-x="dom-WorkerOptions-credentials">credentials</code>"] applies
     to the modules it imports. Only a rooted module source can start a worker. As for a worker
-    script URL, its URL has to be <span>same origin</span> with <var>outsideSettings</var> or be a
-    <code data-x="data protocol">data:</code> URL, and is checked against the worker policy of
-    <var>outsideSettings</var>. A module source that is not rooted, such as a WebAssembly module
+    script URL, its URL is checked against the worker policy of <var>outsideSettings</var>, but it
+    does not have to be <span>same origin</span> with <var>outsideSettings</var>. A module source that is not rooted, such as a WebAssembly module
     compiled from bytes, cannot start a worker, as a Content Security Policy cannot restrict
     workers created from code that was not fetched.</p>
 
