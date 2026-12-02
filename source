@@ -139261,12 +139261,24 @@ interface <dfn interface>SharedWorkerGlobalScope</dfn> : <span>WorkerGlobalScope
     following steps, with <var>onComplete</var> and <var>performFetch</var> as defined below:</p>
 
     <ol>
-     <li><p>If <var>sourceRooted</var> is false, then run <var>onComplete</var> given null, and
-     abort these steps.</p></li>
+     <li>
+      <p>Let <var>policyURL</var> be <var>url</var> if <var>sourceRooted</var> is true; otherwise
+      the <span>URL</span> "<code data-x="">about:module</code>".</p>
+
+      <p class="note">A module source that is not rooted, such as a WebAssembly module compiled
+      from bytes, was not fetched from a URL that a Content Security Policy could match. It is
+      checked as "<code data-x="">about:module</code>" instead, which is not matched by a host
+      source, <code data-x="">'self'</code> or <code data-x="">*</code>, so that any policy
+      restricting workers blocks it, and it can only start a worker when there is no such policy.
+      This is a restrictive policy in lieu of support for <code data-x="">'unsafe-eval'</code> and
+      <code data-x="">'wasm-unsafe-eval'</code> in <code data-x="">worker-src</code>. "<code
+      data-x="">about:module</code>" is not itself a valid source expression, and only the scheme
+      source <code data-x="">about:</code> matches it.</p>
+     </li>
 
      <li>
       <p>If <span>loading a module source URL is blocked by Content Security Policy</span> given
-      <var>url</var>, <var>destination</var>, and <var>outside settings</var>, then run
+      <var>policyURL</var>, <var>destination</var>, and <var>outside settings</var>, then run
       <var>onComplete</var> given null, and abort these steps.</p>
 
       <p class="note">Unlike a worker script URL, whose request has its <span
@@ -139888,11 +139900,11 @@ enum <dfn enum>WorkerType</dfn> { "classic", "module" };
     serialized into the worker and then imported there. It is a module worker regardless of
     <var>options</var>["<code data-x="dom-WorkerOptions-type">type</code>"], and
     <var>options</var>["<code data-x="dom-WorkerOptions-credentials">credentials</code>"] applies
-    to the modules it imports. Only a rooted module source can start a worker. As for a worker
-    script URL, its URL is checked against the worker policy of <var>outsideSettings</var>, but it
-    does not have to be <span>same origin</span> with <var>outsideSettings</var>. A module source that is not rooted, such as a WebAssembly module
-    compiled from bytes, cannot start a worker, as a Content Security Policy cannot restrict
-    workers created from code that was not fetched.</p>
+    to the modules it imports. As for a worker script URL, the URL of a rooted module source is
+    checked against the worker policy of <var>outsideSettings</var>, but it does not have to be
+    <span>same origin</span> with <var>outsideSettings</var>. A module source that is not rooted,
+    such as a WebAssembly module compiled from bytes, has no such URL, and can only start a worker
+    when <var>outsideSettings</var> has no policy restricting workers.</p>
 
     <p class="note">The response that the module source was fetched from is not available, so
     the worker gets a clone of the <span data-x="concept-settings-object-policy-container">policy
