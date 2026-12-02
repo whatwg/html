@@ -67130,15 +67130,19 @@ document.body.append(script1, script2);
        <dt>"<code data-x="">speculationrules</code>"</dt>
        <dd>
         <p><span data-x="fetch speculation rules">Fetch speculation rules</span> given
-        <var>url</var>, <var>el</var>'s <span>node document</span>, <var>options</var>, and the
-        following steps given <var>speculationRulesText</var>:</p>
+        <var>url</var>, <var>el</var>'s <span>node document</span>, with <i
+        data-x="fetch-speculation-rules-options">options</i> set to <var>options</var>, and the
+        following steps given <var>speculationRulesText</var> and <var ignore>responseURL</var>:</p>
 
         <ol>
-        <li><p>Let <var>result</var> be the result of <span data-x="create a speculation rules parse
-        result">parsing</span> <var>speculationRulesText</var> given <var>el</var>'s <span>node
-        document</span>.</p></li>
+         <li><p>If <var>speculationRulesText</var> is null, then run <var>onComplete</var> given
+         null, and return.</p></li>
 
-        <li><p>Run <var>onComplete</var> given <var>result</var>.</p></li>
+         <li><p>Let <var>result</var> be the result of <span data-x="create a speculation rules
+         parse result">parsing</span> <var>speculationRulesText</var> given <var>el</var>'s
+         <span>node document</span>.</p></li>
+
+         <li><p>Run <var>onComplete</var> given <var>result</var>.</p></li>
         </ol>
        </dd>
       </dl>
@@ -67247,10 +67251,10 @@ document.body.append(script1, script2);
    </li>
 
    <li>
-    <p>If <var>el</var>'s <span data-x="concept-script-type">type</span> is "<code
-    data-x="">classic</code>" and <var>el</var> has a <code data-x="attr-script-src">src</code>
-    attribute, or <var>el</var>'s <span data-x="concept-script-type">type</span> is "<code
-    data-x="">module</code>":</p>
+    <p>If <var>el</var> has a <code data-x="attr-script-src">src</code> attribute and its <span
+    data-x="concept-script-type">type</span> is either "<code data-x="">classic</code>" or "<code
+    data-x="">speculationrules</code>", or <var>el</var>'s <span
+    data-x="concept-script-type">type</span> is "<code data-x="">module</code>":</p>
 
     <ol>
      <li><p><span>Assert</span>: <var>el</var>'s <span data-x="concept-script-result">result</span>
@@ -67259,7 +67263,8 @@ document.body.append(script1, script2);
      <li id="script-processing-src">
       <p id="script-processing-module-async">If <var>el</var> has an <code
       data-x="attr-script-async">async</code> attribute or <var>el</var>'s <span
-      data-x="script-force-async">force async</span> is true:</p>
+      data-x="script-force-async">force async</span> is true, or <var>el</var>'s <span
+      data-x="concept-script-type">type</span> is "<code data-x="">speculationrules</code>":</p>
 
       <ol>
        <li><p>Let <var>scripts</var> be <var>el</var>'s <span>preparation-time document</span>'s
@@ -114393,13 +114398,21 @@ new PaymentRequest(&hellip;); // Allowed to use
         <ol>
          <li>
           <p><span data-x="fetch speculation rules">Fetch speculation rules</span> given
-          <var>url</var>, <var>document</var>, and the following steps given
-          <var>speculationRulesText</var>:</p>
+          <var>url</var>, <var>document</var>, with <i
+          data-x="fetch-speculation-rules-initiator">initiator</i> set to "<code
+          data-x="">speculation-rules-header</code>", and the following steps given
+          <var>speculationRulesText</var> and <var>responseURL</var>:</p>
 
           <ol>
-           <li><p>Let <var>ruleSet</var> be the result of <span data-x="parse a speculation rule
-           set string">parsing</span> <var>speculationRulesText</var> given <var>document</var>
-           and <var>url</var>.</p></li>
+           <li><p>If <var>speculationRulesText</var> is null, then abort these steps.</p></li>
+
+           <li>
+            <p>Let <var>ruleSet</var> be the result of <span data-x="parse a speculation rule
+            set string">parsing</span> <var>speculationRulesText</var> given <var>document</var>
+            and <var>responseURL</var>.</p>
+
+            <p>If this throws an exception, then abort these steps.</p>
+           </li>
 
            <li><p><span data-x="list append">Append</span> <var>ruleSet</var> to
            <var>document</var>'s <span data-x="document-sr-sets">speculation rule
@@ -114483,9 +114496,17 @@ new PaymentRequest(&hellip;); // Allowed to use
   data-x="">script-src-elem</code>, then <code data-x="">script-src</code>, and then <code
   data-x="">default-src</code>) governs the parsing of inline speculation rules <code>script</code>
   elements and the fetching of external rule sets specified via a <code>script</code> element's
-  <code data-x="attr-script-src">src</code> attribute. The <code data-x="">default-src</code>
-  directive additionally applies to navigational prefetch requests arising from such speculation
-  rules. Additional defense is provided by the requirement that
+  <code data-x="attr-script-src">src</code> attribute. For external rule sets specified via a
+  <code>script</code> element, the selected source list uses the ordinary script request matching
+  rules for cryptographic nonces, hashes based on integrity metadata, and '<code
+  data-x="">strict-dynamic</code>' with parser metadata. The <code
+  data-x="">speculation-rules-header-src</code> directive (with fallback to <code
+  data-x="">default-src</code>) governs fetching rule sets specified via the
+  `<code>Speculation-Rules</code>` header, using URL-only source matching. For either delivery
+  mechanism, only the selected directive's source list authorizes the rule set; permission to load
+  JavaScript under another directive does not override a denying source list. The <code
+  data-x="">default-src</code> directive additionally applies to navigational prefetch requests
+  arising from such speculation rules. Additional defense is provided by the requirement that
   speculative loads are only performed to <span data-x="Is url potentially trustworthy?">potentially-trustworthy
   URLs</span>, so an on-path attacker would only have access to metadata and traffic analysis, and
   could not see the URLs directly. <ref>CSP</ref></p>
@@ -117366,11 +117387,15 @@ document.querySelector("button").addEventListener("click", bound);
   </ol>
   </div>
 
-  <div algorithm="">
+  <div algorithm>
   <p>To <dfn>fetch speculation rules</dfn>, given a <span>URL</span> <var>url</var>,
-  <code>Document</code> <var>document</var>, an optional <span>script fetch options</span>-or-null
-  <var>options</var> (default null), and an algorithm <var>onComplete</var>, run these steps.
-  <var>onComplete</var> must be an algorithm accepting a <span>string</span>.</p>
+  <code>Document</code> <var>document</var>, an algorithm <var>onComplete</var>, an optional
+  <span>script fetch options</span>-or-null <dfn
+  data-x="fetch-speculation-rules-options"><var>options</var></dfn> (default null), and an optional
+  <span>string</span> <dfn data-x="fetch-speculation-rules-initiator"><var>initiator</var></dfn>
+  (default the empty string), run these steps. <var>onComplete</var> must be an algorithm accepting
+  a <span>string</span>-or-null and a <span>URL</span>-or-null, given null and null on failure, or
+  the decoded text and the response URL on success.</p>
 
   <ol>
    <li>
@@ -117383,6 +117408,16 @@ document.querySelector("button").addEventListener("click", bound);
      <dt><span data-x="concept-request-destination">destination</span></dt>
      <dd>"<code data-x="">speculationrules</code>"</dd>
 
+     <dt><span data-x="concept-request-initiator">initiator</span></dt>
+     <dd><var>initiator</var></dd>
+
+     <dt><span data-x="concept-request-client">client</span></dt>
+     <dd><var>document</var>'s <span>relevant settings object</span></dd>
+
+     <dt><span data-x="concept-request-policy-container">policy container</span></dt>
+     <dd><var>document</var>'s <span data-x="concept-document-policy-container">policy
+     container</span></dd>
+
      <dt><span data-x="concept-request-mode">mode</span></dt>
      <dd>"<code data-x="">cors</code>"</dd>
     </dl>
@@ -117392,8 +117427,13 @@ document.querySelector("button").addEventListener("click", bound);
     <p>If <var>options</var> is not null, then:</p>
 
     <ol>
-     <li><p>Set <var>request</var>'s <span data-x="concept-request-client">client</span> to
-     <var>document</var>'s <span>relevant settings object</span>.</p></li>
+     <li><p>Set <var>request</var>'s <span data-x="concept-request-nonce-metadata">cryptographic
+     nonce metadata</span> to <var>options</var>'s <span
+     data-x="concept-script-fetch-options-nonce">cryptographic nonce</span>.</p></li>
+
+     <li><p>Set <var>request</var>'s <span data-x="concept-request-parser-metadata">parser
+     metadata</span> to <var>options</var>'s <span
+     data-x="concept-script-fetch-options-parser">parser metadata</span>.</p></li>
 
      <li><p>Set <var>request</var>'s <span data-x="concept-request-credentials-mode">credentials
      mode</span> to <var>options</var>'s <span
@@ -117412,29 +117452,31 @@ document.querySelector("button").addEventListener("click", bound);
      priority</span>.</p></li>
     </ol>
    </li>
+
    <li>
     <p><span data-x="concept-fetch">Fetch</span> <var>request</var> with the following <i
     data-x="processResponseConsumeBody">processResponseConsumeBody</i> steps given
     <var>response</var> and <var>bodyBytes</var>:</p>
 
     <ol>
-     <li><p>If <var>bodyBytes</var> is null or failure, then run <var>onComplete</var> given the
-     empty string, and return.</p></li>
+     <li><p>If <var>bodyBytes</var> is null or failure, then run <var>onComplete</var> given null
+     and null, and return.</p></li>
 
      <li><p>If <var>response</var>'s <span data-x="concept-response-status">status</span> is not an
-     <span>ok status</span>, then run <var>onComplete</var> given the empty string, and
+     <span>ok status</span>, then run <var>onComplete</var> given null and null, and
      return.</p></li>
 
      <li><p>If the result of <span data-x="extract a MIME type">extracting a MIME type</span> from
      <var>response</var>'s <span data-x="concept-response-header-list">header list</span> does not
      have an <span data-x="MIME type essence">essence</span> of
-     "<code>application/speculationrules+json</code>", then run <var>onComplete</var> given the
-     empty string, and return.</p></li>
+     "<code>application/speculationrules+json</code>", then run <var>onComplete</var> given null
+     and null, and return.</p></li>
 
      <li><p>Let <var>speculationRulesText</var> be the result of <span data-x="UTF-8 decode">UTF-8
      decoding</span> <var>bodyBytes</var>.</p></li>
 
-     <li><p>Run <var>onComplete</var> given <var>speculationRulesText</var>.</p></li>
+     <li><p>Run <var>onComplete</var> given <var>speculationRulesText</var> and
+     <var>response</var>'s <span data-x="concept-response-url">URL</span>.</p></li>
     </ol>
    </li>
   </ol>
