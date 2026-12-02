@@ -4692,6 +4692,7 @@ a.setAttribute('href', 'https://example.com/'); // change the content attribute 
      <li>The <dfn data-x="csp-EnsureCSPDoesNotBlockWasmByteCompilation" data-x-href="https://w3c.github.io/webappsec-csp/#can-compile-wasm-bytes">EnsureCSPDoesNotBlockWasmByteCompilation</dfn> abstract operation</li>
      <li>The <dfn data-x-href="https://w3c.github.io/webappsec-csp/#report-for-request">Report Content Security Policy violations for request</dfn> algorithm</li>
      <li>The <dfn data-x-href="https://w3c.github.io/webappsec-csp/#should-block-request">Should request be blocked by Content Security Policy?</dfn> algorithm</li>
+     <li>The <dfn data-x-href="https://w3c.github.io/webappsec-csp/#does-request-violate-policy">Does request violate policy?</dfn> algorithm</li>
      <li>The <dfn data-x-href="https://w3c.github.io/webappsec-csp/#allow-base-for-document">Is base allowed for Document?</dfn> algorithm</li>
      <li>The <dfn data-x-href="https://w3c.github.io/webappsec-csp/#frame-ancestors"><code data-x="">frame-ancestors</code> directive</dfn></li>
      <li>The <dfn data-x-href="https://w3c.github.io/webappsec-csp/#sandbox"><code data-x="">sandbox</code> directive</dfn></li>
@@ -5058,6 +5059,7 @@ a.setAttribute('href', 'https://example.com/'); // change the content attribute 
      <li><dfn data-x-href="https://webassembly.github.io/esm-integration/js-api/index.html#create-a-webassembly-module-record">create a WebAssembly Module Record</dfn></li>
      <li><dfn data-x-href="https://webassembly.github.io/esm-integration/js-api/index.html#webassembly-module-object">WebAssembly module object</dfn></li>
      <li>The <dfn data-x="wasm-HostGetWasmModuleSourceHostDefined" data-x-href="https://webassembly.github.io/esm-integration/js-api/index.html#abstract-opdef-hostgetwasmmodulesourcehostdefined">HostGetWasmModuleSourceHostDefined</dfn> abstract operation</li>
+     <li>The <dfn data-x="wasm-HostEnsureCanInstantiateWasmModule" data-x-href="https://webassembly.github.io/esm-integration/js-api/index.html#abstract-opdef-hostensurecaninstantiatewasmmodule">HostEnsureCanInstantiateWasmModule</dfn> abstract operation</li>
     </ul>
    </dd>
 
@@ -124146,7 +124148,90 @@ import "https://example.com/foo/../module2.mjs";</code></pre>
   </ol>
 
   <p class="note">A module compiled from bytes is never rooted, even when a URL is given, so that
-  importing it requires <code data-x="">'wasm-unsafe-eval'</code>.</p>
+  importing or instantiating it requires <code data-x="">'wasm-unsafe-eval'</code>.</p>
+  </div>
+
+  <div algorithm>
+  <h6
+  id="hostensurecaninstantiatewasmmodule"><dfn>HostEnsureCanInstantiateWasmModule</dfn>(<var>realm</var>,
+  <var>moduleObject</var>)</h6>
+
+  <p><cite>WebAssembly JavaScript Interface: ESM Integration</cite> contains an
+  <span>implementation-defined</span> <span
+  data-x="wasm-HostEnsureCanInstantiateWasmModule">HostEnsureCanInstantiateWasmModule</span>
+  abstract operation, which is called when a <code>WebAssembly.Module</code> is instantiated in a
+  <span>realm</span> whose module loading did not create it. User agents must use the following
+  implementation: <ref>WASMESM</ref></p>
+
+  <ol>
+   <li><p>Let <var>settingsObject</var> be <var>realm</var>'s <span
+   data-x="concept-realm-settings-object">settings object</span>.</p></li>
+
+   <li><p>Let <var>sourceRecord</var> be <var>moduleObject</var>.[[ModuleSourceRecord]].</p></li>
+
+   <li><p>If the result of <span data-x="find a loaded module source">finding the loaded module
+   source</span> given <var>sourceRecord</var> and <var>settingsObject</var> is not null, then
+   return.</p></li>
+
+   <li><p>Let <var>hostData</var> be <var>sourceRecord</var>.[[HostDefined]].</p></li>
+
+   <li><p><span>Assert</span>: <var>hostData</var> is a <span>module source host
+   data</span>.</p></li>
+
+   <li><p>If <var>hostData</var> is <span>rooted for</span> <var>settingsObject</var>, and
+   <var>hostData</var>'s <span data-x="concept-module-source-host-data-base-url">base URL</span> is
+   <span data-x="module source URL is permitted by the enforced Content Security Policy">permitted
+   by the enforced Content Security Policy</span> of <var>settingsObject</var>, then
+   return.</p></li>
+
+   <li><p>Perform ? <span
+   data-x="csp-EnsureCSPDoesNotBlockWasmByteCompilation">EnsureCSPDoesNotBlockWasmByteCompilation</span>(<var>realm</var>).</p></li>
+  </ol>
+
+  <p class="note">A module that was fetched from a URL can therefore be sent to a worker or worklet
+  of the same origin and instantiated there with a custom import object when that URL is permitted
+  by the worker or worklet's Content Security Policy. Any other instantiation requires <code
+  data-x="">'wasm-unsafe-eval'</code>, as when this operation is not implemented.</p>
+  </div>
+
+  <div algorithm>
+  <p>To determine whether a <dfn>module source URL is permitted by the enforced Content Security
+  Policy</dfn>, given a <span>URL</span> <var>url</var> and an <span>environment settings
+  object</span> <var>settingsObject</var>:</p>
+
+  <ol>
+   <li><p>Let <var>request</var> be a new <span data-x="concept-request">request</span> whose <span
+   data-x="concept-request-url">URL</span> is <var>url</var>, <span
+   data-x="concept-request-destination">destination</span> is "<code data-x="">script</code>",
+   <span data-x="concept-request-client">client</span> is <var>settingsObject</var>, and <span
+   data-x="concept-request-policy-container">policy container</span> is
+   <var>settingsObject</var>'s <span data-x="concept-settings-object-policy-container">policy
+   container</span>.</p></li>
+
+   <li><p><span>Set up the module script request</span> given <var>request</var> and the
+   <span>default script fetch options</span>.</p></li>
+
+   <li>
+    <p>For each <var>policy</var> of <var>settingsObject</var>'s <span
+    data-x="concept-settings-object-policy-container">policy container</span>'s <span
+    data-x="policy-container-csp-list">CSP list</span>:</p>
+
+    <ol>
+     <li><p>If <var>policy</var>'s <span data-x="csp-disposition">disposition</span> is "<code
+     data-x="">report</code>", then <span>continue</span>.</p></li>
+
+     <li><p>If the result of <span>Does request violate policy?</span> given <var>request</var>
+     and <var>policy</var> is not "<code data-x="">Does Not Violate</code>", then return false.
+     <ref>CSP</ref></p></li>
+    </ol>
+   </li>
+
+   <li><p>Return true.</p></li>
+  </ol>
+
+  <p class="note">Unlike when determining whether <span>loading a module source URL is blocked by
+  Content Security Policy</span>, no violation is reported, since a URL that is not permitted here
+  does not by itself block anything.</p>
   </div>
 
   <div algorithm>
