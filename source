@@ -70776,6 +70776,10 @@ interface <dfn interface>HTMLTemplateElement</dfn> : <span>HTMLElement</span> {
   </ol>
   </div>
 
+  <p>Each <code>template</code> element has a <dfn>template content namespace</dfn>, which is the
+  <span>HTML namespace</span>, the <span>SVG namespace</span>, or the <span>MathML namespace</span>,
+  initially the <span>HTML namespace</span>.</p>
+
   <div algorithm>
   <p>The <dfn attribute for="HTMLTemplateElement"><code
   data-x="dom-template-shadowRootMode">shadowRootMode</code></dfn> IDL attribute must
@@ -70818,7 +70822,7 @@ interface <dfn interface>HTMLTemplateElement</dfn> : <span>HTMLElement</span> {
   <div algorithm>
   <p>To <dfn>prepare content patching</dfn> given an <code>Element</code> or
   <code>DocumentFragment</code> <var>scope</var>, a <code>template</code> element
-  <var>template</var>, and a <code>Document</code> <var>parserDocument</var>:</p>
+  <var>template</var>, and an <span>HTML parser</span> <var>parser</var>:</p>
 
   <ol>
    <li><p><span>Assert</span>: <var>template</var>'s <code data-x="attr-template-for">for</code>
@@ -70834,6 +70838,27 @@ interface <dfn interface>HTMLTemplateElement</dfn> : <span>HTMLElement</span> {
 
    <li><p>If <var>start</var> is null, then return false.</p></li>
 
+   <li><p>Let <var>patchTarget</var> be <var>start</var>'s <span>parent</span>.</p></li>
+
+   <li>
+    <p>If <var>patchTarget</var> is a <code>DocumentFragment</code> node whose <span
+    data-x="concept-DocumentFragment-host">host</span> is null:</p>
+
+    <ol>
+     <li><p>If <var>parser</var>'s <span>stack of open elements</span> <span data-x="list
+     contains">contains</span> a <code>template</code> element whose <span>template contents</span>
+     is <var>patchTarget</var>, then set <var>patchTarget</var> to that <code>template</code>
+     element.</p></li>
+
+     <li><p>Otherwise, set <var>patchTarget</var> to <var>parser</var>'s <span>fragment context
+     element</span>.</p></li>
+    </ol>
+   </li>
+
+   <li><p>Let <var>targetNamespace</var> be the result of <span data-x="resolve a parser context
+   namespace">resolving a parser context namespace</span> given <var>patchTarget</var> and
+   <var>parser</var>.</p></li>
+
    <li><p>Set <var>template</var>'s <span>insertion target</span> to
    <var>start</var>'s <span>parent</span>.</p></li>
 
@@ -70842,61 +70867,70 @@ interface <dfn interface>HTMLTemplateElement</dfn> : <span>HTMLElement</span> {
 
    <li><p>Set <var>template</var>'s <span>insertion end marker</span> to <var>end</var>.</p></li>
 
-   <li><p>If <var>start</var> is <var>end</var>, then return true.</p></li>
-
-   <li><p>Let <var>removedNodes</var> be an empty <span>list</span>.</p></li>
-
-   <li><p>Let <var>currentNode</var> be <var>start</var>'s <span>next sibling</span>.</p></li>
+   <li><p>Set <var>template</var>'s <span>template content namespace</span> to
+   <var>targetNamespace</var>.</p></li>
 
    <li>
-    <p>While <var>currentNode</var> is not null:</p>
+    <p>If <var>start</var> is not <var>end</var>:</p>
 
     <ol>
-     <li><p>If <var>currentNode</var> is <var>end</var>, then <span>break</span>.</p></li>
+     <li><p>Let <var>removedNodes</var> be an empty <span>list</span>.</p></li>
 
-     <li><p>Append <var>currentNode</var> to <var>removedNodes</var>.</p></li>
+     <li><p>Let <var>currentNode</var> be <var>start</var>'s <span>next sibling</span>.</p></li>
 
-     <li><p>Set <var>currentNode</var> to <var>currentNode</var>'s <span>next
-     sibling</span>.</p></li>
-    </ol>
-   </li>
-
-   <li><p>Let <var>scopeDocument</var> be <var>scope</var>'s <span>node document</span>.</p></li>
-
-   <li><p>Increment <var>scopeDocument</var>'s <span>throw-on-dynamic-markup-insertion
-   counter</span>.</p></li>
-
-   <li>
-    <p>If <var>parserDocument</var> is not <var>scopeDocument</var>, then increment
-    <var>parserDocument</var>'s <span>throw-on-dynamic-markup-insertion counter</span>.</p>
-
-    <p class="note"><var>parserDocument</var> can differ from <var>scopeDocument</var> when script
-    moves <var>scope</var> into another document mid-parse, or in the <span>fragment case</span>,
-    where <var>parserDocument</var> is the inert <code>Document</code> with which the fragment
-    parser is associated.</p>
-   </li>
-
-   <li>
-    <p>For each <var>node</var> of <var>removedNodes</var>:</p>
-
-    <ol>
      <li>
-      <p>If <var>node</var>'s <span>parent</span> is not null, then <span
-      data-x="concept-node-remove">remove</span> <var>node</var>.</p>
+      <p>While <var>currentNode</var> is not null:</p>
 
-      <p class="note">The parent might have changed because removing a node can fire events like
-      the <code data-x="event-pagehide">pagehide</code> event, and an event handler can mutate the
-      DOM. The parent identity is not checked; as long as the node still has a parent, it is
-      removed.</p>
+      <ol>
+       <li><p>If <var>currentNode</var> is <var>end</var>, then <span>break</span>.</p></li>
+
+       <li><p>Append <var>currentNode</var> to <var>removedNodes</var>.</p></li>
+
+       <li><p>Set <var>currentNode</var> to <var>currentNode</var>'s <span>next
+       sibling</span>.</p></li>
+      </ol>
      </li>
+
+     <li><p>Let <var>scopeDocument</var> be <var>scope</var>'s <span>node document</span>.</p></li>
+
+     <li><p>Let <var>parserDocument</var> be <var>parser</var>'s <code>Document</code>.</p></li>
+
+     <li><p>Increment <var>scopeDocument</var>'s <span>throw-on-dynamic-markup-insertion
+     counter</span>.</p></li>
+
+     <li>
+      <p>If <var>parserDocument</var> is not <var>scopeDocument</var>, then increment
+      <var>parserDocument</var>'s <span>throw-on-dynamic-markup-insertion counter</span>.</p>
+
+      <p class="note"><var>parserDocument</var> can differ from <var>scopeDocument</var> when script
+      moves <var>scope</var> into another document mid-parse, or in the <span>fragment case</span>,
+      where <var>parserDocument</var> is the inert <code>Document</code> with which the fragment
+      parser is associated.</p>
+     </li>
+
+     <li>
+      <p>For each <var>node</var> of <var>removedNodes</var>:</p>
+
+      <ol>
+       <li>
+        <p>If <var>node</var>'s <span>parent</span> is not null, then <span
+        data-x="concept-node-remove">remove</span> <var>node</var>.</p>
+
+        <p class="note">The parent might have changed because removing a node can fire events like
+        the <code data-x="event-pagehide">pagehide</code> event, and an event handler can mutate the
+        DOM. The parent identity is not checked; as long as the node still has a parent, it is
+        removed.</p>
+       </li>
+      </ol>
+     </li>
+
+     <li><p>If <var>parserDocument</var> is not <var>scopeDocument</var>, then decrement
+     <var>parserDocument</var>'s <span>throw-on-dynamic-markup-insertion counter</span>.</p></li>
+
+     <li><p>Decrement <var>scopeDocument</var>'s <span>throw-on-dynamic-markup-insertion
+     counter</span>.</p></li>
     </ol>
    </li>
-
-   <li><p>If <var>parserDocument</var> is not <var>scopeDocument</var>, then decrement
-   <var>parserDocument</var>'s <span>throw-on-dynamic-markup-insertion counter</span>.</p></li>
-
-   <li><p>Decrement <var>scopeDocument</var>'s <span>throw-on-dynamic-markup-insertion
-   counter</span>.</p></li>
 
    <li><p>Return true.</p></li>
   </ol>
@@ -142071,12 +142105,15 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
   associated with a different <code>Document</code> — without a <span>browsing context</span> — so
   as to avoid the <code>template</code> contents interfering with the main <code>Document</code>.
   The markup for the <span>template contents</span> of a <code>template</code> element is placed
-  just after the <code>template</code> element's start tag and just before <code>template</code>
+  just after the <code>template</code> element's start tag and just before the <code>template</code>
   element's end tag (as with other elements), and may consist of any <span
   data-x="syntax-text">text</span>, <span data-x="syntax-charref">character references</span>, <span
-  data-x="syntax-elements">elements</span>, and <span data-x="syntax-comments">comments</span>, but
-  the text must not contain the character U+003C LESS-THAN SIGN (&lt;) or an <span
-  data-x="syntax-ambiguous-ampersand">ambiguous ampersand</span>.</p>
+  data-x="syntax-cdata">CDATA sections</span> (if the <code>template</code> element's <span>template
+  content namespace</span> is the <span>MathML namespace</span> or the <span>SVG namespace</span>),
+  <span data-x="syntax-elements">elements</span>, and <span
+  data-x="syntax-comments">comments</span>, but the text must not contain the character U+003C
+  LESS-THAN SIGN (&lt;) or an <span data-x="syntax-ambiguous-ampersand">ambiguous
+  ampersand</span>.</p>
 
   <p><span>Raw text elements</span> can have <span data-x="syntax-text">text</span>, though it has <a
   href="#cdata-rcdata-restrictions">restrictions</a> described below.</p>
@@ -142896,8 +142933,10 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
 
   <div class="example">
 
-   <p>CDATA sections can only be used in foreign content (MathML or SVG). In this example, a CDATA
-   section is used to escape the contents of a <span>MathML <code>ms</code></span> element:</p>
+   <p>CDATA sections can only be used in foreign content (MathML or SVG, including
+   <code>template</code> elements whose <span>template content namespace</span> is the <span>MathML
+   namespace</span> or the <span>SVG namespace</span>). In this example, a CDATA section is used to
+   escape the contents of a <span>MathML <code>ms</code></span> element:</p>
 
    <pre><code class="html">&lt;p>You can add a string to a number, but this stringifies the number:&lt;/p>
 &lt;math>
@@ -143148,9 +143187,10 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
     <tr>
      <td><dfn data-x="parse-error-cdata-in-html-content">cdata-in-html-content</dfn>
      <td><p>This error occurs if the parser encounters a <span data-x="syntax-cdata">CDATA
-     section</span> outside of foreign content (SVG or MathML). The parser treats such CDATA
-     sections (including leading "<code data-x="">[CDATA[</code>" and trailing "<code
-     data-x="">]]</code>") as comments.</p>
+     section</span> outside of foreign content (SVG or MathML, including <code>template</code>
+     elements whose <span>template content namespace</span> is the <span>SVG namespace</span> or the
+     <span>MathML namespace</span>). The parser treats such CDATA sections (including leading "<code
+     data-x="">[CDATA[</code>" and trailing "<code data-x="">]]</code>") as comments.</p>
 
     <tr>
      <td><dfn data-x="parse-error-character-reference-outside-unicode-range">character-reference-outside-unicode-range</dfn>
@@ -144895,6 +144935,83 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
   <span>current node</span>.</p>
   </div>
 
+  <p>A <dfn>content namespace</dfn> is the <span>HTML namespace</span>, the <span>SVG
+  namespace</span>, or the <span>MathML namespace</span>.</p>
+
+  <div algorithm>
+  <p>An <code>Element</code> <var>element</var>'s <dfn>parser namespace</dfn> is the string or null
+  returned by the following steps:</p>
+
+  <ol>
+   <li><p>If <var>element</var> is a <code>template</code> element, then return
+   <var>element</var>'s <span>template content namespace</span>.</p></li>
+
+   <li><p>Return <var>element</var>'s <span
+   data-x="concept-element-namespace">namespace</span>.</p></li>
+  </ol>
+  </div>
+
+  <div algorithm>
+  <p>To <dfn>resolve a parser context namespace</dfn> given a <code>Node</code>-or-null
+  <var>node</var> and an <span>HTML parser</span>-or-null <var>parser</var>:</p>
+
+  <ol>
+   <li><p>If <var>node</var> is a <code>DocumentFragment</code> node, then set <var>node</var> to
+   <var>node</var>'s <span data-x="concept-DocumentFragment-host">host</span>.</p></li>
+
+   <li><p>If <var>node</var> is not an <code>Element</code> node, then return the <span>HTML
+   namespace</span>.</p></li>
+
+   <li><p>If <var>node</var> is a <code>template</code> element, then return <var>node</var>'s
+   <span>template content namespace</span>.</p></li>
+
+   <li>
+    <p>If <var>node</var> is a <span>MathML <code>annotation-xml</code></span> element:</p>
+
+    <ol>
+     <li><p>If <var>parser</var> is non-null, and either <var>parser</var>'s <span>stack of open
+     elements</span> <span data-x="list contains">contains</span> <var>node</var> or <var>node</var>
+     is <var>parser</var>'s <span>fragment context element</span>, then return the <span>HTML
+     namespace</span> if <var>node</var> is an <span>HTML integration point</span>; otherwise the
+     <span>MathML namespace</span>.</p></li>
+
+     <li><p>If <var>node</var> has an attribute in no namespace with <span
+     data-x="concept-attribute-local-name">local name</span> "<code data-x="">encoding</code>" whose
+     <span data-x="concept-attribute-value">value</span> is an <span>ASCII case-insensitive</span>
+     match for "<code data-x="">text/html</code>" or "<code
+     data-x="">application/xhtml+xml</code>", then return the <span>HTML namespace</span>.</p></li>
+
+     <li><p>Return the <span>MathML namespace</span>.</p></li>
+    </ol>
+   </li>
+
+   <li><p>If <var>node</var> is an <span>HTML integration point</span> or a <span>MathML text
+   integration point</span>, then return the <span>HTML namespace</span>.</p></li>
+
+   <li><p>If <var>node</var>'s <span data-x="concept-element-namespace">namespace</span> is the
+   <span>SVG namespace</span> or the <span>MathML namespace</span>, then return <var>node</var>'s
+   <span data-x="concept-element-namespace">namespace</span>.</p></li>
+
+   <li><p>Return the <span>HTML namespace</span>.</p></li>
+  </ol>
+  </div>
+
+  <div algorithm>
+  <p>To <dfn>push a template insertion mode</dfn> given an <span>HTML parser</span> <var>parser</var>
+  and a <span>content namespace</span> <var>namespace</var>:</p>
+
+  <ol>
+   <li><p>Let <var>mode</var> be "<span data-x="insertion mode: in template">in template</span>" if
+   <var>namespace</var> is the <span>HTML namespace</span>; otherwise "<span data-x="insertion mode:
+   in body">in body</span>".</p></li>
+
+   <li><p>Push <var>mode</var> onto <var>parser</var>'s <span>stack of template insertion
+   modes</span> so that it is the new <span>current template insertion mode</span>.</p></li>
+
+   <li><p>Switch <var>parser</var>'s <span>insertion mode</span> to <var>mode</var>.</p></li>
+  </ol>
+  </div>
+
   <div algorithm>
   <p>To <dfn>finish parsing the children</dfn> of an element <var>element</var>:</p>
 
@@ -146631,9 +146748,9 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
    <dd>Consume those characters and switch to the <span>DOCTYPE state</span>.</dd>
 
    <dt>"<code data-x="">[CDATA[</code>"</dt>
-   <dd>Consume those characters. If there is an <span>adjusted current node</span> and it is not
-   an element in the <span>HTML namespace</span>, then switch to the <span>CDATA section
-   state</span>. Otherwise, this is a <span
+   <dd>Consume those characters. If there is an <span>adjusted current node</span> and its
+   <span>parser namespace</span> is not the <span>HTML namespace</span>, then switch to the
+   <span>CDATA section state</span>. Otherwise, this is a <span
    data-x="parse-error-cdata-in-html-content">cdata-in-html-content</span> <span>parse
    error</span>. Create a comment token whose data is "<code data-x="">[CDATA[</code>". Switch to
    the <span>bogus comment state</span>.</dd>
@@ -148007,7 +148124,7 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
   <dl class="switch">
 
    <dt>If the <span>stack of open elements</span> is empty</dt>
-   <dt>If the <span>adjusted current node</span> is an element in the <span>HTML namespace</span></dt>
+   <dt>If the <span>adjusted current node</span>'s <span>parser namespace</span> is the <span>HTML namespace</span></dt>
    <dt>If the <span>adjusted current node</span> is a <span>MathML text integration point</span> and the token is a start tag whose tag name is neither "mglyph" nor "malignmark"</dt>
    <dt>If the <span>adjusted current node</span> is a <span>MathML text integration point</span> and the token is a character token</dt>
    <dt>If the <span>adjusted current node</span> is a <span>MathML <code>annotation-xml</code></span> element and the token is a start tag whose tag name is "svg"</dt>
@@ -149644,11 +149761,23 @@ document.body.appendChild(text);
 
            <li><p>Let <var>success</var> be the result of <span data-x="prepare content
            patching">preparing content patching</span> given <var>scope</var>, <var>template</var>,
-           and the parser's <code>Document</code>.</p></li>
+           and the parser.</p></li>
 
            <li><p>If <var>success</var> is false, then <span>insert an element at the
            adjusted insertion location</span> with <var>template</var>,
            <var>insertionLocation</var>, and true.</p></li>
+
+           <li>
+            <p>Otherwise, if the <span>current node</span> is <var>template</var>:</p>
+
+            <ol>
+             <li><p>Pop the <span>current template insertion mode</span> off the <span>stack of
+             template insertion modes</span>.</p></li>
+
+             <li><p><span>Push a template insertion mode</span> given the parser and
+             <var>template</var>'s <span>template content namespace</span>.</p></li>
+            </ol>
+           </li>
           </ol>
          </li>
 
@@ -152792,14 +152921,17 @@ document.body.appendChild(text);
 
    <dt>Any other start tag</dt>
    <dd>
-    <p>If the <span>adjusted current node</span> is an element in the <span>MathML namespace</span>,
-    <span>adjust MathML attributes</span> for the token. (This fixes the case of MathML attributes
-    that are not all lowercase.)</p>
+    <p>Let <var>namespace</var> be the <span>adjusted current node</span>'s <span>parser
+    namespace</span>.</p>
 
-    <p>If the <span>adjusted current node</span> is an element in the <span>SVG namespace</span>, and the
-    token's tag name is one of the ones in the first column of the following table, change the tag
-    name to the name given in the corresponding cell in the second column. (This fixes the case of
-    SVG elements that are not all lowercase.)</p>
+    <p>If <var>namespace</var> is the <span>MathML namespace</span>, <span>adjust MathML
+    attributes</span> for the token. (This fixes the case of MathML attributes that are not all
+    lowercase.)</p>
+
+    <p>If <var>namespace</var> is the <span>SVG namespace</span>, and the token's tag name is one of
+    the ones in the first column of the following table, change the tag name to the name given in
+    the corresponding cell in the second column. (This fixes the case of SVG elements that are not
+    all lowercase.)</p>
 
     <table>
      <thead>
@@ -152845,15 +152977,13 @@ document.body.appendChild(text);
       <tr> <td> <code data-x="">textpath</code> <td> <code data-x="">textPath</code>
     </table>
 
-    <p>If the <span>adjusted current node</span> is an element in the <span>SVG namespace</span>,
-    <span>adjust SVG attributes</span> for the token. (This fixes the case of SVG attributes that
-    are not all lowercase.)</p>
+    <p>If <var>namespace</var> is the <span>SVG namespace</span>, <span>adjust SVG attributes</span>
+    for the token. (This fixes the case of SVG attributes that are not all lowercase.)</p>
 
     <p><span>Adjust foreign attributes</span> for the token. (This fixes the use of namespaced
     attributes, in particular XLink in SVG.)</p>
 
-    <p><span>Insert a foreign element</span> for the token, with the <span>adjusted current
-    node</span>'s namespace.</p>
+    <p><span>Insert a foreign element</span> for the token, with <var>namespace</var>.</p>
 
     <p>If the token has its <i data-x="self-closing flag">self-closing flag</i> set, then run the appropriate steps from the
     following list:</p>
@@ -152938,12 +153068,25 @@ document.body.appendChild(text);
      <li><p>If <var>node</var>'s tag name, <span>converted to ASCII lowercase</span>, is
      not the same as the tag name of the token, then this is a <span>parse error</span>.</p></li>
 
-     <li><p><i>Loop</i>: If <var>node</var> is the topmost element in the <span>stack of
-     open elements</span>, then return. (<span>fragment case</span>)</p></li>
+     <li>
+      <p>If <var>node</var> is a <code>template</code> element:</p>
 
-     <li><p>If <var>node</var>'s tag name, <span>converted to ASCII lowercase</span>, is the same as
-     the tag name of the token, repeatedly <span>pop the current node</span> off the <span>stack of
-     open elements</span> until <var>node</var> has been popped, and then return.</p></li>
+      <ol>
+       <li><p>If the token's tag name is "<code data-x="">template</code>", then process the token
+       <span>using the rules for</span> the "<span data-x="insertion mode: in head">in head</span>"
+       <span>insertion mode</span>.</p></li>
+
+       <li><p>Return.</p></li>
+      </ol>
+     </li>
+
+     <li><p>If <var>node</var> is the topmost element in the <span>stack of open elements</span>,
+     then return. (<span>fragment case</span>)</p></li>
+
+     <li><p><i>Loop</i>: If <var>node</var>'s tag name, <span>converted to ASCII lowercase</span>,
+     is the same as the tag name of the token, repeatedly <span>pop the current node</span> off the
+     <span>stack of open elements</span> until <var>node</var> has been popped, and then
+     return.</p></li>
 
      <li><p>Set <var>node</var> to the previous entry in the <span>stack of open
      elements</span>.</p></li>
@@ -152951,8 +153094,20 @@ document.body.appendChild(text);
      <li><p>If <var>node</var> is not an element in the <span>HTML namespace</span>, return
      to the step labeled <i>loop</i>.</p></li>
 
-     <li><p>Otherwise, process the token according to the rules given in the section corresponding
-     to the current <span>insertion mode</span> in HTML content.</li>
+     <li>
+      <p>If <var>node</var> is a <code>template</code> element:</p>
+
+      <ol>
+       <li><p>If the token's tag name is "<code data-x="">template</code>", then process the token
+       <span>using the rules for</span> the "<span data-x="insertion mode: in head">in head</span>"
+       <span>insertion mode</span>.</p></li>
+
+       <li><p>Return.</p></li>
+      </ol>
+     </li>
+
+     <li><p>Process the token according to the rules given in the section corresponding to the
+     current <span>insertion mode</span> in HTML content.</p></li>
     </ol>
    </dd>
   </dl>
