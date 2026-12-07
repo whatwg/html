@@ -1881,7 +1881,11 @@ a.setAttribute('href', 'https://example.com/'); // change the content attribute 
       data-x="event-blur">blur</code> or <code data-x="event-change">change</code> events are fired.
       Instead, a <code data-x="event-focusreset">focusreset</code> event is fired at the nearest
       surviving connected ancestor during <span>update the rendering</span>, unless focus is moved
-      to another <span>focusable area</span> before then.</p>
+      to another <span>focusable area</span> before then. Because <var>removedNode</var> is already
+      detached from its parent when these steps run, <span>pending focusreset related target</span>
+      is set to null whenever <var>oldAncestor</var> is in a <span>shadow tree</span> so that
+      detached shadow-internal nodes are not exposed across the shadow boundary when the composed
+      event bubbles.</p>
      </li>
 
      <li>
@@ -88534,11 +88538,25 @@ dictionary <dfn dictionary>CommandEventInit</dfn> : <span>EventInit</span> {
       document</span> is not <var>entry</var>:</p>
 
       <ol>
+       <li><p>Let <var>document</var> be <var>entry</var>'s <span>DOM anchor</span>'s <span>node
+       document</span>.</p></li>
+
        <li><p>Set <var>document</var>'s <span>relevant global object</span>'s <span
        data-x="window-navigation-api">navigation API</span>'s <span>focus changed during ongoing
        navigation</span> to true.</p></li>
 
-       <li><p>Designate <var>entry</var> as the <span>focused area of the document</span>.</p>
+       <li><p>Designate <var>entry</var> as the <span>focused area of the document</span>.</p></li>
+
+       <li>
+        <p>If <var>entry</var> is not <var>document</var>'s <span>viewport</span>:</p>
+
+        <ol>
+         <li><p>Set <var>document</var>'s <span>pending focusreset target</span> to null.</p></li>
+
+         <li><p>Set <var>document</var>'s <span>pending focusreset related target</span> to
+         null.</p></li>
+        </ol>
+       </li>
       </ol>
      </li>
 
@@ -125173,8 +125191,8 @@ import "https://example.com/foo/../module2.mjs";</code></pre>
 
      <li id="focus-fixup-rule">
       <p>For each <var>doc</var> of <var>docs</var>, if the <span data-x="focused area of the
-      document">focused area</span> of <var>doc</var> is not a <span>focusable area</span> and is
-      not <var>doc</var>'s <span>viewport</span>:</p>
+      document">focused area</span> of <var>doc</var> is non-null, is not a <span>focusable
+      area</span>, and is not <var>doc</var>'s <span>viewport</span>:</p>
 
       <ol>
        <li><p>Let <var>anchor</var> be <var>doc</var>'s <span data-x="focused area of the
@@ -125211,15 +125229,25 @@ import "https://example.com/foo/../module2.mjs";</code></pre>
 
        <li><p>If <var>target</var> is null, then <span>continue</span>.</p></li>
 
-       <li><p>If the <span>has focus steps</span> given <var>doc</var> return false, then
-       <span>continue</span>.</p></li>
+       <li>
+        <p>If the <span>has focus steps</span> given <var>doc</var> return false:</p>
+
+        <ol>
+         <li><p>Set <var>doc</var>'s <span>pending focusreset target</span> to null and
+         <var>doc</var>'s <span>pending focusreset related target</span> to null.</p></li>
+
+         <li><p><span>Continue</span>.</p></li>
+        </ol>
+       </li>
 
        <li><p>Let <var>ongoingNavigateEvent</var> be <var>doc</var>'s <span>relevant global
        object</span>'s <span data-x="window-navigation-api">navigation API</span>'s <span>ongoing
        <code data-x="event-navigate">navigate</code> event</span>.</p></li>
 
-       <li><p>If <var>ongoingNavigateEvent</var> is non-null and <var>ongoingNavigateEvent</var>'s
-       <span data-x="concept-NavigateEvent-focusReset">focus reset behavior</span> is not "<code
+       <li><p>If <var>ongoingNavigateEvent</var> is non-null, <var>ongoingNavigateEvent</var>'s
+       <span data-x="concept-NavigateEvent-interception-state">interception state</span> is not
+       "<code data-x="">none</code>", and <var>ongoingNavigateEvent</var>'s <span
+       data-x="concept-NavigateEvent-focusReset">focus reset behavior</span> is not "<code
        data-x="dom-NavigationFocusReset-manual">manual</code>", then <span>continue</span>.</p></li>
 
        <li><p>Set <var>doc</var>'s <span>pending focusreset target</span> to null and
@@ -125231,7 +125259,6 @@ import "https://example.com/foo/../module2.mjs";</code></pre>
        <li><p><span data-x="concept-event-fire">Fire an event</span> named <code
        data-x="event-focusreset">focusreset</code> at <var>target</var>, using
        <code>FocusEvent</code>, with the <code data-x="dom-Event-bubbles">bubbles</code> attribute
-       initialized to true, the <code data-x="dom-Event-cancelable">cancelable</code> attribute
        initialized to true, the <span>composed flag</span> set, the <code
        data-x="dom-FocusEvent-relatedTarget">relatedTarget</code> attribute initialized to
        <var>related</var>, and the <code data-x="dom-UIEvent-view">view</code> attribute initialized
