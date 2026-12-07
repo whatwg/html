@@ -102557,12 +102557,16 @@ const p2 = navigation.navigate(url2).finished;</code></pre>
    on the <span>navigation and traversal task source</span> given <var>navigable</var>'s <span
    data-x="nav-window">active window</span> to run the following steps.</p></li>
 
+   <li><p>If <var>navigable</var>'s <span data-x="nav-document">active document</span> is not
+   <span>fully active</span>, then return.</p></li>
+
    <li><p>Let <var>navigation</var> be <var>navigable</var>'s <span data-x="nav-window">active
    window</span>'s <span data-x="window-navigation-api">navigation API</span>.</p></li>
 
    <li>
     <p><span>While</span> <var>navigation</var>'s <span>ongoing <code
-    data-x="event-navigate">navigate</code> event</span> is not null:</p>
+    data-x="event-navigate">navigate</code> event</span> is not null and <var>navigable</var>'s
+    <span data-x="nav-document">active document</span> is <span>fully active</span>:</p>
 
     <ol>
      <li><p><span>Abort the ongoing navigation</span> given <var>navigation</var>.</p></li>
@@ -102592,28 +102596,6 @@ const p2 = navigation.navigate(url2).finished;</code></pre>
     might start a new navigation. Since such a newly-started navigation will be superseded by the
     completion of this navigation, it gets signaled to the navigation API as aborted.</p>
    </li>
-  </ol>
-  </div>
-
-  <div algorithm>
-  <p>To <dfn>inform the navigation API about child navigable destruction</dfn> given a
-  <span>navigable</span> <var>navigable</var>:</p>
-
-  <ol>
-   <li><p><span>Inform the navigation API about aborting navigation</span> in
-   <var>navigable</var>.</p></li>
-
-   <li><p>Let <var>navigation</var> be <var>navigable</var>'s <span data-x="nav-window">active
-   window</span>'s <span data-x="window-navigation-api">navigation API</span>.</p></li>
-
-   <li><p>Let <var>traversalAPIMethodTrackers</var> be a <span data-x="list clone">clone</span> of
-   <var>navigation</var>'s <span>upcoming traverse API method trackers</span>.</p></li>
-
-   <li><p><span data-x="list iterate">For each</span> <var>apiMethodTracker</var> of
-   <var>traversalAPIMethodTrackers</var>: <span>reject the finished promise</span> for
-   <var>apiMethodTracker</var> with a new <span>"<code>AbortError</code>"</span>
-   <code>DOMException</code> created in <var>navigation</var>'s <span
-   data-x="concept-relevant-realm">relevant realm</span>.</p></li>
   </ol>
   </div>
 
@@ -103806,6 +103788,11 @@ interface <dfn interface>NavigationDestination</dfn> {
   tracker</span>-or-null <var>apiMethodTracker</var> (default null):</p>
 
   <ol>
+   <li><p>Let <var>document</var> be <var>navigation</var>'s <span>relevant global object</span>'s
+   <span data-x="concept-document-window">associated <code>Document</code></span>.</p></li>
+
+   <li><p>If <var>document</var> is not <span>fully active</span>, then return false.</p></li>
+
    <li>
     <p>If <var>navigation</var> <span>has entries and events disabled</span>:</p>
 
@@ -103879,9 +103866,6 @@ interface <dfn interface>NavigationDestination</dfn> {
 
    <li><p>Let <var>navigable</var> be <var>navigation</var>'s <span>relevant global object</span>'s
    <span data-x="window navigable">navigable</span>.</p></li>
-
-   <li><p>Let <var>document</var> be <var>navigation</var>'s <span>relevant global object</span>'s
-   <span data-x="concept-document-window">associated <code>Document</code></span>.</p></li>
 
    <li><p>If <var>document</var> <span>can have its URL rewritten</span> to <var>destination</var>'s
    <span data-x="concept-NavigationDestination-url">URL</span>, and either <var>destination</var>'s
@@ -104022,6 +104006,19 @@ interface <dfn interface>NavigationDestination</dfn> {
    <li><p>Let <var>dispatchResult</var> be the result of <span
    data-x="concept-event-dispatch">dispatching</span> <var>event</var> at
    <var>navigation</var>.</p></li>
+
+   <li>
+    <p>If <var>document</var> is not <span>fully active</span>:</p>
+
+    <ol>
+     <li><p>Set <var>navigation</var>'s <span>ongoing <code data-x="event-navigate">navigate</code>
+     event</span> to null.</p></li>
+
+     <li><p>Set <var>navigation</var>'s <span>ongoing API method tracker</span> to null.</p></li>
+
+     <li><p>Return false.</p></li>
+    </ol>
+   </li>
 
    <li>
     <p>If <var>dispatchResult</var> is false:</p>
@@ -106196,9 +106193,6 @@ interface <dfn interface>NotRestoredReasons</dfn> {
    <li><p>If <var>navigable</var> is null, then return.</p></li>
 
    <li><p>Set <var>container</var>'s <span>content navigable</span> to null.</p></li>
-
-   <li><p><span>Inform the navigation API about child navigable destruction</span> given
-   <var>navigable</var>.</p></li>
 
    <li><p><span>Destroy a document and its descendants</span> given <var>navigable</var>'s <span
    data-x="nav-document">active document</span>.</p></li>
