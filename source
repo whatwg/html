@@ -143761,15 +143761,12 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
     </ol>
    </li>
 
-   <li><p>Let <var>templatePushedOrHeadPopped</var> be false.</p></li>
-
-   <li><p>Let <var>metaCharset</var> be null.</p></li>
-
    <li>
     <p>Let <var>metaParser</var> be a new <span>speculative HTML parser</span>, with the same
     state as the <span>HTML parser</span> for which this algorithm is being run using
     <var>fallbackEncoding</var> to decode the stream if <var>fallbackEncoding</var> is not null
-    or using <span>UTF-8</span> to decode the stream otherwise.</p>
+    or using <span>UTF-8</span> to decode the stream otherwise, and set <var>metaParser</var>'s
+    <span>meta scan</span> to true.</p>
 
     <p class="note">This copies the main parser's <span>parser scripting disabled</span> into
     <var>metaParser</var>.</p>
@@ -143793,8 +143790,8 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
     <var>metaParser</var> and checking the condition below after <var>metaParser</var>'s tree
     builder has processed each token:</p>
 
-    <p>If <var>metaCharset</var> is not null, return <var>metaCharset</var> with the <span
-    data-x="concept-encoding-confidence">confidence</span> <i>certain</i>.</p>
+    <p>If <var>metaParser</var>'s <span>meta scan encoding</span> is not null, return it with the
+    <span data-x="concept-encoding-confidence">confidence</span> <i>certain</i>.</p>
 
     <!-- As of October 2021, WebKit and Blink perform this step as if unaware of the
          existence of foreign content. -->
@@ -143805,34 +143802,34 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
 
    <li>
     <p><p>If after processing the first 1024 bytes of the stream with <var>metaParser</var>
-    <var>templatePushedOrHeadPopped</var> is true and <var>metaParser</var>'s tokenizer
-    is not in the data, a state whose name starts with "RCDATA", a state whose name starts
-    with "script data", RAWTEXT, PLAINTEXT, or processing a character reference with one of
-    these states as the return state, process the input stream using <var>metaParser</var>
-    until its tokenizer emits the next token and its tree builder has processed the token,
-    let <var>sniffingLimit</var> point to the byte corresponding to the U+003C LESS-THAN
-    SIGN that caused the token to be emitted and then check the following condition:</p>
+    <var>metaParser</var>'s <span>template pushed or head popped</span> is true and
+    <var>metaParser</var>'s tokenizer is not in the data, a state whose name starts with "RCDATA", a
+    state whose name starts with "script data", RAWTEXT, PLAINTEXT, or processing a character
+    reference with one of these states as the return state, process the input stream using
+    <var>metaParser</var> until its tokenizer emits the next token and its tree builder has
+    processed the token, let <var>sniffingLimit</var> point to the byte corresponding to the U+003C
+    LESS-THAN SIGN that caused the token to be emitted and then check the following condition:</p>
 
-    <p>If <var>metaCharset</var> is not null, return <var>metaCharset</var> with the <span
-    data-x="concept-encoding-confidence">confidence</span> <i>certain</i>.</p>
+    <p>If <var>metaParser</var>'s <span>meta scan encoding</span> is not null, return it with the
+    <span data-x="concept-encoding-confidence">confidence</span> <i>certain</i>.</p>
    </li>
 
    <li>
     <p>If after processing the first 1024 bytes of the stream with <var>metaParser</var>
-    <var>templatePushedOrHeadPopped</var> is false, continue processing the stream using
-    <var>metaParser</var> and checking the conditions below after each token:
+    <var>metaParser</var>'s <span>template pushed or head popped</span> is false, continue
+    processing the stream using <var>metaParser</var> and checking the conditions below after each
+    token:
 
-    <p>If <var>metaCharset</var> is not null, return <var>metaCharset</var> the <span
+    <p>If <var>metaParser</var>'s <span>meta scan encoding</span> is not null, return it the <span
     data-x="concept-encoding-confidence">confidence</span> <i>certain</i>.</p>
 
-    <p>If <var>templatePushedOrHeadPopped</var> is true: If
-    <var>templatePushedOrHeadPopped</var> became true due to a character token causing
-    head to be popped of the tree builder's stack, let <var>sniffingLimit</var> point to the
-    byte corresponding to the U+003C LESS-THAN SIGN that caused the previous tag, comment, or
-    doctype token to be emitted. Otherwise, let <var>sniffingLimit</var> point to the byte
-    corresponding to the U+003C LESS-THAN SIGN that caused the tag token whose processing changed
-    <var>templatePushedOrHeadPopped</var> to true to be emitted. Abort this step and move to the
-    next one.</p>
+    <p>If <var>metaParser</var>'s <span>template pushed or head popped</span> is true: If it became
+    true due to a character token causing head to be popped of the tree builder's stack, let
+    <var>sniffingLimit</var> point to the byte corresponding to the U+003C LESS-THAN SIGN that
+    caused the previous tag, comment, or doctype token to be emitted. Otherwise, let
+    <var>sniffingLimit</var> point to the byte corresponding to the U+003C LESS-THAN SIGN that
+    caused the tag token whose processing changed it to true to be emitted. Abort this step and move
+    to the next one.</p>
    </li>
 
    <li>
@@ -144681,8 +144678,9 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
   <ol>
    <li><p>Remove <var>element</var> from the <span>stack of open elements</span>.</p></li>
 
-   <li><p>If <var>element</var> is a <code>head</code> element and this tree builder belongs to
-   <var>metaParser</var>, then set <var>templatePushedOrHeadPopped</var> to true.</p></li>
+   <li><p>If <var>element</var> is a <code>head</code> element and the parser's <span>meta
+   scan</span> is true, then set the parser's <span>template pushed or head popped</span> to
+   true.</p></li>
 
    <li><p><span>Finish parsing the children</span> of <var>element</var>.</p></li>
   </ol>
@@ -144993,6 +144991,14 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
   parser</span> sets this based on the context element's <span>node document</span> instead, as
   scripting is always disabled for the <code>Document</code> with which a fragment parser is
   associated.</p>
+
+  <p>A boolean <dfn>meta scan</dfn>, initially false. It is true for the <span>speculative HTML
+  parser</span> that the <span>encoding sniffing algorithm</span> uses to look for a character
+  encoding declaration.</p>
+
+  <p>A boolean <dfn>template pushed or head popped</dfn>, initially false.</p>
+
+  <p>An <span>encoding</span>-or-null <dfn>meta scan encoding</dfn>, initially null.</p>
 
   <p>A <code>Document</code>-or-null <dfn>script target document</dfn>, initially null. When
   non-null, it is the <code>Document</code> in which <code>script</code> elements created by the
@@ -149050,21 +149056,21 @@ document.body.appendChild(text);
     <p><span data-x="acknowledge self-closing flag">Acknowledge the token's <i data-x="self-closing flag">self-closing
     flag</i></span>, if it is set.</p>
 
-    <p>If this tree builder is part of <var>metaParser</var>, then:</p>
+    <p>If the parser's <span>meta scan</span> is true, then:</p>
 
     <ol>
      <li><p id="meta-charset-during-parse">If the element has a <code
      data-x="attr-meta-charset">charset</code> attribute, and <span>getting an encoding</span> from
-     its value results in an <span>encoding</span>, set <var>metaCharset</var> to the encoding as
-     adjusted below.</p></li>
+     its value results in an <span>encoding</span>, set the parser's <span>meta scan
+     encoding</span> to the encoding as adjusted below.</p></li>
 
      <li><p>Otherwise, if the element has an <code data-x="attr-meta-http-equiv">http-equiv</code>
      attribute whose value is an <span>ASCII case-insensitive</span> match for "<code
      data-x="">Content-Type</code>", and the element has a <code
      data-x="attr-meta-content">content</code> attribute, and applying the <span>algorithm for
      extracting a character encoding from a <code>meta</code> element</span> to that attribute's
-     value returns an <span>encoding</span>, set <var>metaCharset</var> to the encoding as
-     adjusted below.</p></li>
+     value returns an <span>encoding</span>, set the parser's <span>meta scan encoding</span> to
+     the encoding as adjusted below.</p></li>
 
      <li><p>Adjustment:</p>
       <ol>
@@ -149230,8 +149236,8 @@ document.body.appendChild(text);
      <li><p>Push <var>template</var> onto the <span>stack of open elements</span> so that it is the
      new <span>current node</span>.</p></li>
 
-     <li><p>If this tree builder belongs to <var>metaParser</var>, then set
-     <var>templatePushedOrHeadPopped</var> to true.</p></li>
+     <li><p>If the parser's <span>meta scan</span> is true, then set the parser's <span>template
+     pushed or head popped</span> to true.</p></li>
 
      <li><p>If the parser's <span>fragment parser abort requested</span> is true, then
      return.</p></li>
@@ -152747,13 +152753,13 @@ document.body.appendChild(text);
   <ol>
    <!-- this happens as part of one of the tasks that runs the parser -->
    <li><p>If the <span data-x="concept-encoding-confidence">confidence</span> in the character
-   encoding is <i>tentative</i>, the stream being parsed comes from an HTTP GET response, the
-   user agent supports <span>autodetecting the character encoding from byte pattern analysis</span>,
-   and user agent opted to feed bytes after <var>sniffingLimit</var> to the end of the stream to the
-   detection process, query the detection process for a new guess and if the guess is
-   <span>UTF-8</span>, apply the same top-level domain or user agent locale-based substitution
-   as initially. If the resulting encoding differs from the encoding the parser has been using,
-   <span>change the encoding</span> to the newly detected encoding and abort these steps.</p></li>
+   encoding is <i>tentative</i>, the stream being parsed comes from an HTTP GET response, the user
+   agent supports <span>autodetecting the character encoding from byte pattern analysis</span>, and
+   user agent opted to feed the rest of the byte stream to the detection process, query the
+   detection process for a new guess and if the guess is <span>UTF-8</span>, apply the same
+   top-level domain or user agent locale-based substitution as initially. If the resulting encoding
+   differs from the encoding the parser has been using, <span>change the encoding</span> to the
+   newly detected encoding and abort these steps.</p></li>
 
    <li><p>If the <span>active speculative HTML parser</span> is not null, then <span>stop the
    speculative HTML parser</span> and return.</p></li>
