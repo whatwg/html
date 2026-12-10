@@ -143797,39 +143797,68 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
          existence of foreign content. -->
    </li>
 
-   <li><p>Let <var>sniffingLimit</var> point to the 1024th byte in the stream or the last
-   byte if the stream is shorter.</p></li>
+   <li><p>Let <var>sniffingLimit</var> be the 1024th byte of the stream, or its last byte if the
+   stream is shorter.</p></li>
 
    <li>
-    <p><p>If after processing the first 1024 bytes of the stream with <var>metaParser</var>
-    <var>metaParser</var>'s <span>template pushed or head popped</span> is true and
-    <var>metaParser</var>'s tokenizer is not in the data, a state whose name starts with "RCDATA", a
-    state whose name starts with "script data", RAWTEXT, PLAINTEXT, or processing a character
-    reference with one of these states as the return state, process the input stream using
-    <var>metaParser</var> until its tokenizer emits the next token and its tree builder has
-    processed the token, let <var>sniffingLimit</var> point to the byte corresponding to the U+003C
-    LESS-THAN SIGN that caused the token to be emitted and then check the following condition:</p>
+    <p>A <dfn>meta scan text state</dfn> is the <span>data state</span>, a state whose name starts
+    with "RCDATA", "RAWTEXT", or "script data", the <span>PLAINTEXT state</span>, or a state for
+    consuming a character reference whose <var data-x="return state">return state</var> is one of
+    those states.</p>
 
-    <p>If <var>metaParser</var>'s <span>meta scan encoding</span> is not null, return it with the
-    <span data-x="concept-encoding-confidence">confidence</span> <i>certain</i>.</p>
+    <p>If <var>metaParser</var>'s tokenizer has not emitted an end-of-file token,
+    <var>metaParser</var>'s <span>template pushed or head popped</span> is true, and
+    <var>metaParser</var>'s tokenizer is not in a <span>meta scan text state</span>, then:</p>
+
+    <ol>
+     <li>
+      <p>Continue processing the stream using <var>metaParser</var> until its tokenizer is in a
+      <span>meta scan text state</span> or has emitted an end-of-file token, checking the condition
+      below after its tree builder has processed each token:</p>
+
+      <p>If <var>metaParser</var>'s <span>meta scan encoding</span> is not null, return it with the
+      <span data-x="concept-encoding-confidence">confidence</span> <i>certain</i>.</p>
+     </li>
+
+     <li><p>If the byte corresponding to the last character the tokenizer consumed is after
+     <var>sniffingLimit</var>, set <var>sniffingLimit</var> to that byte.</p></li>
+    </ol>
    </li>
 
    <li>
-    <p>If after processing the first 1024 bytes of the stream with <var>metaParser</var>
-    <var>metaParser</var>'s <span>template pushed or head popped</span> is false, continue
-    processing the stream using <var>metaParser</var> and checking the conditions below after each
-    token:
+    <p>Otherwise, if <var>metaParser</var>'s <span>template pushed or head popped</span> is false,
+    continue processing the stream using <var>metaParser</var>, running these steps after its tree
+    builder has processed each token:</p>
 
-    <p>If <var>metaParser</var>'s <span>meta scan encoding</span> is not null, return it the <span
-    data-x="concept-encoding-confidence">confidence</span> <i>certain</i>.</p>
+    <ol>
+     <li><p>If <var>metaParser</var>'s <span>meta scan encoding</span> is not null, return it with
+     the <span data-x="concept-encoding-confidence">confidence</span> <i>certain</i>.</p></li>
 
-    <p>If <var>metaParser</var>'s <span>template pushed or head popped</span> is true: If it became
-    true due to a character token causing head to be popped of the tree builder's stack, let
-    <var>sniffingLimit</var> point to the byte corresponding to the U+003C LESS-THAN SIGN that
-    caused the previous tag, comment, or doctype token to be emitted. Otherwise, let
-    <var>sniffingLimit</var> point to the byte corresponding to the U+003C LESS-THAN SIGN that
-    caused the tag token whose processing changed it to true to be emitted. Abort this step and move
-    to the next one.</p>
+     <li>
+      <p>If <var>metaParser</var>'s <span>template pushed or head popped</span> is true:</p>
+
+      <ol>
+       <li><p>Let <var>end</var> be the last byte of the stream if the token is an end-of-file
+       token; otherwise, if the token is a character token, the byte corresponding to the last
+       character the tokenizer consumed for the most recent tag, comment, DOCTYPE, or processing
+       instruction token, or null if there is none; otherwise the byte corresponding to the last
+       character the tokenizer consumed for the token.</p></li>
+
+       <li><p>If <var>end</var> is not null and is after <var>sniffingLimit</var>, set
+       <var>sniffingLimit</var> to <var>end</var>.</p></li>
+
+       <li><p>Stop processing the stream using <var>metaParser</var> and continue to the next
+       step.</p></li>
+      </ol>
+     </li>
+    </ol>
+
+    <p class="note">The stream up to and including <var>sniffingLimit</var> is the part searched for
+    an internal encoding declaration: at least the first 1024 bytes, extended to the end of markup
+    other than text, or of a CDATA section, that spans the 1024th byte, or, if <code>head</code> has
+    not ended and no <code>template</code> has started by then, to the end of the token that ends
+    <code>head</code> or starts <code>template</code>. When <code>head</code> is ended by text, it
+    is extended only to the end of the markup before that text.</p>
    </li>
 
    <li>
@@ -143850,7 +143879,7 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
    <li>
     <p>If the user agent supports <span>autodetecting the character encoding from byte pattern
     analysis</span>, the user agent should perform the detection on the start of the stream up
-    to and including the byte pointed to by <var>sniffingLimit</var>, <!-- Firefox behavior;
+    to and including <var>sniffingLimit</var>, <!-- Firefox behavior;
     the limit in Chrome seems to depend on network buffer boundaries. --> unless the stream is
     from a local file in which case the stream may be examined up to a further
     <span>implementation-defined</span> limit.</p>
