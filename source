@@ -1846,6 +1846,10 @@ a.setAttribute('href', 'https://example.com/'); // change the content attribute 
   <ol>
    <li><p>Let <var>document</var> be <var>removedNode</var>'s <span>node document</span>.</p></li>
 
+   <li><p>If <var>removedNode</var> is a <span>focus group owner</span> and <var>removedNode</var>
+   <span>becomes disconnected</span>, then set its <span>last focused item</span> to
+   null.</p></li>
+
    <li id="node-remove-focus-fixup">
     <p>If <var>document</var>'s <span data-x="focused area of the document">focused area</span> is
     <var>removedNode</var>, then set <var>document</var>'s <span data-x="focused area of the
@@ -4611,7 +4615,13 @@ a.setAttribute('href', 'https://example.com/'); // change the content attribute 
 
     <ul class="brief">
      <li><dfn data-x-href="https://w3c.github.io/aria/#button"><code data-x="attr-aria-role-button">button</code></dfn></li>
+     <li><dfn data-x-href="https://w3c.github.io/aria/#listbox"><code data-x="attr-aria-role-listbox">listbox</code></dfn></li>
+     <li><dfn data-x-href="https://w3c.github.io/aria/#menu"><code data-x="attr-aria-role-menu">menu</code></dfn></li>
+     <li><dfn data-x-href="https://w3c.github.io/aria/#menubar"><code data-x="attr-aria-role-menubar">menubar</code></dfn></li>
      <li><dfn data-x-href="https://w3c.github.io/aria/#presentation"><code data-x="attr-aria-role-presentation">presentation</code></dfn></li>
+     <li><dfn data-x-href="https://w3c.github.io/aria/#radiogroup"><code data-x="attr-aria-role-radiogroup">radiogroup</code></dfn></li>
+     <li><dfn data-x-href="https://w3c.github.io/aria/#tablist"><code data-x="attr-aria-role-tablist">tablist</code></dfn></li>
+     <li><dfn data-x-href="https://w3c.github.io/aria/#toolbar"><code data-x="attr-aria-role-toolbar">toolbar</code></dfn></li>
     </ul>
 
     <p>In addition, the following <dfn><code data-x="attr-aria-*">aria-*</code></dfn> content
@@ -13395,6 +13405,8 @@ interface <dfn interface>HTMLUnknownElement</dfn> : <span>HTMLElement</span> {
 
   [<span>CEReactions</span>, <span data-x="xattr-Reflect">Reflect</span>] attribute boolean <dfn attribute for="HTMLOrSVGOrMathMLElement" data-x="dom-fe-autofocus">autofocus</dfn>;
   [<span>CEReactions</span>, <span data-x="xattr-ReflectSetter">ReflectSetter</span>] attribute long <span data-x="dom-tabindex">tabIndex</span>;
+  [SameObject, PutForwards=<span data-x="dom-DOMTokenList-value">value</span>, <span data-x="xattr-Reflect">Reflect</span>] readonly attribute <span>DOMTokenList</span> <dfn attribute for="HTMLOrSVGElement" data-x="dom-focusGroup">focusGroup</dfn>;
+  [<span>CEReactions</span>, <span data-x="xattr-Reflect">Reflect</span>] attribute boolean <dfn attribute for="HTMLOrSVGElement" data-x="dom-focusGroupStart">focusGroupStart</dfn>;
   undefined <span data-x="dom-focus">focus</span>(optional <span>FocusOptions</span> options = {});
   undefined <span data-x="dom-blur">blur</span>();
 };</code></pre>
@@ -14598,6 +14610,8 @@ https://software.hixie.ch/utilities/js/live-dom-viewer/?%3C%21DOCTYPE%20HTML%3E%
    <li><code data-x="attr-dir">dir</code></li>
    <li><code data-x="attr-draggable">draggable</code></li>
    <li><code data-x="attr-enterkeyhint">enterkeyhint</code></li>
+   <li><code data-x="attr-focusgroup">focusgroup</code></li>
+   <li><code data-x="attr-focusgroupstart">focusgroupstart</code></li>
    <li><code data-x="attr-headingoffset">headingoffset</code></li>
    <li><code data-x="attr-headingreset">headingreset</code></li>
    <li><code data-x="attr-hidden">hidden</code></li>
@@ -87895,19 +87909,28 @@ dictionary <dfn dictionary>CommandEventInit</dfn> : <span>EventInit</span> {
   follows:</p>
 
   <ul>
-   <li><p>It contains all elements in <var>owner</var>'s <span>focus navigation scope</span> that
-   are themselves <span data-x="focus navigation scope owner">focus navigation scope owners</span>,
-   except the elements whose <span>tabindex value</span> is a negative integer.</p></li>
+   <li>
+    <p>It contains all elements in <var>owner</var>'s <span>focus navigation scope</span> that
+    are themselves <span data-x="focus navigation scope owner">focus navigation scope owners</span>,
+    except elements whose <span>tabindex value</span> is a negative integer. A <span>shadow
+    host</span> with a negative <span>tabindex value</span> is included if it is in a <span>focus
+    group scope</span>, its <span data-x="concept-element-shadow-root">shadow root</span> was not
+    created by the user agent, and that root's <span>delegates focus</span> is false.</p>
+   </li>
 
-   <li><p>It contains all of the <span data-x="focusable area">focusable areas</span> whose
-   <span>DOM anchor</span> is an element in <var>owner</var>'s <span>focus navigation scope</span>,
-   except the <span data-x="focusable area">focusable areas</span> whose <span>tabindex value</span>
-   is a negative integer.</p></li>
+   <li>
+    <p>It contains all of the <span data-x="focusable area">focusable areas</span> whose
+    <span>DOM anchor</span> is an element in <var>owner</var>'s <span>focus navigation
+    scope</span>, except the <span data-x="focusable area">focusable areas</span> whose
+    <span>tabindex value</span> is a negative integer.</p>
+   </li>
   </ul>
   </div>
 
   <p>The order within a <span>tabindex-ordered focus navigation scope</span> is determined by each
-  element's <span>tabindex value</span>, as described in the section below.</p>
+  element's <span>tabindex value</span>, as described in the section below. For this ordering, a
+  shadow host included despite a negative tabindex value is treated as if its tabindex value
+  were zero.</p>
 
   <p class="note">The rules there do not give a precise ordering, as they are composed mostly of
   "<!--non-normative-->should" statements and relative orderings.</p>
@@ -87929,9 +87952,9 @@ dictionary <dfn dictionary>CommandEventInit</dfn> : <span>EventInit</span> {
      <li><p>If <var>item</var> is not a <span>focus navigation scope owner</span>, then
      <span>continue</span>.</p></li>
 
-     <li><p>If <var>item</var> is not a <span>focusable area</span>, then replace <var>item</var>
-     with all of the items in <var>item</var>'s <span>flattened tabindex-ordered focus navigation
-     scope</span>.</p></li>
+     <li><p>If <var>item</var> is not a <span>focusable area</span> or its <span>tabindex
+     value</span> is a negative integer, then replace <var>item</var> with all of the items in
+     <var>item</var>'s <span>flattened tabindex-ordered focus navigation scope</span>.</p></li>
 
      <li><p>Otherwise, insert the contents of <var>item</var>'s <span>flattened tabindex-ordered
      focus navigation scope</span> after <var>item</var>.</p></li>
@@ -88066,7 +88089,9 @@ dictionary <dfn dictionary>CommandEventInit</dfn> : <span>EventInit</span> {
 
    <dd>
     <p>The user agent must consider the element as a <span>focusable area</span>, but should omit
-    the element from any <span>tabindex-ordered focus navigation scope</span>.</p>
+    the element from any <span>tabindex-ordered focus navigation scope</span>, except for the
+    shadow-host traversal rule in that scope's definition. The exception includes the host as a
+    <span>focus navigation scope owner</span>, not as a <span>focusable area</span>.</p>
 
     <p class="note">One valid reason to ignore the requirement that sequential focus navigation not
     allow the author to lead to the element would be if the user's only mechanism for moving the
@@ -88439,8 +88464,8 @@ dictionary <dfn dictionary>CommandEventInit</dfn> : <span>EventInit</span> {
   <hr>
 
   <div algorithm>
-  <p>The <dfn>focus update steps</dfn>, given an <var>old chain</var>, a <var>new chain</var>, and a <var>new focus target</var> respectively, are as
-  follows:</p>
+  <p>The <dfn>focus update steps</dfn>, given an <var>old chain</var>, a <var>new chain</var>,
+  and a <var>new focus target</var>, are as follows:</p>
 
   <ol>
    <!-- focusin/focusout?: https://software.hixie.ch/utilities/js/live-dom-viewer/?saved=723 -->
@@ -88517,7 +88542,22 @@ dictionary <dfn dictionary>CommandEventInit</dfn> : <span>EventInit</span> {
        data-x="window-navigation-api">navigation API</span>'s <span>focus changed during ongoing
        navigation</span> to true.</p></li>
 
-       <li><p>Designate <var>entry</var> as the <span>focused area of the document</span>.</p>
+       <li><p>Designate <var>entry</var> as the <span>focused area of the document</span>.</p></li>
+
+       <li>
+        <p>If <var>entry</var> is <var>new focus target</var> and its <span>DOM anchor</span>
+        is a <span>focus group item</span>, then:</p>
+
+        <ol>
+         <li><p>Let <var>anchor</var> be <var>entry</var>'s <span>DOM anchor</span>.</p></li>
+
+         <li><p>Let <var>owner</var> be the <span data-x="focus group owner of">focus group
+         owner</span> of <var>anchor</var>.</p></li>
+
+         <li><p>If <var>owner</var>'s <span>focusgroup state</span>'s memory is true, then set
+         <var>owner</var>'s <span>last focused item</span> to <var>anchor</var>.</p></li>
+        </ol>
+       </li>
       </ol>
      </li>
 
@@ -88817,9 +88857,13 @@ dictionary <dfn dictionary>CommandEventInit</dfn> : <span>EventInit</span> {
        <span>sequential focus navigation order</span>, if any; or else null.
     </table>
 
-    <p>A <dfn>suitable sequentially focusable area</dfn> is a <span>focusable area</span> whose
-    <span>DOM anchor</span> is not <span>inert</span> and is <span>sequentially
-    focusable</span>.</p>
+    <p>A <dfn>suitable sequentially focusable area</dfn> is an <span>ordinary sequential focus
+    candidate</span> whose <span>DOM anchor</span> is not a <span>focus group item</span> that is
+    <span>excluded from sequential focus navigation</span>.</p>
+
+    <p class="note">Excluding a candidate does not change the order being searched or remove the
+    contents of a flattened scope. For example, skipping an open popover's trigger does not
+    itself skip the popover's contents.</p>
    </li>
 
    <li>
@@ -89298,6 +89342,1026 @@ dictionary <dfn dictionary>CommandEventInit</dfn> : <span>EventInit</span> {
    <pre><code class="html">&lt;div contenteditable autofocus&gt;Edit &lt;strong>me!&lt;/strong>&lt;div></code></pre>
   </div>
 
+  <h4 id="the-focusgroup-attribute">The <code
+  data-x="attr-focusgroup">focusgroup</code> attribute</h4>
+
+  <p>The <dfn element-attr for="htmlsvg-global"><code
+  data-x="attr-focusgroup">focusgroup</code></dfn> content attribute is a <span>set of
+  space-separated tokens</span> that provides <dfn>directional navigation</dfn> among an
+  element's focusable descendants, forming a focus group. It may be specified on HTML and SVG
+  elements.</p>
+
+  <p><span data-x="directional navigation">Directional navigation</span> is navigation by spatial
+  direction (such as up, down, left, or right), as determined by the user agent and input device.
+  In contrast, <span>sequential focus navigation</span> follows the <span>sequential focus
+  navigation order</span>, often using <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd>.</p>
+
+  <dl class="domintro">
+   <dt><var>element</var> . <code subdfn data-x="dom-focusGroup">focusGroup</code></dt>
+   <dd><p>Reflects the <code data-x="attr-focusgroup">focusgroup</code> content attribute.</p></dd>
+  </dl>
+
+  <h5 id="focusgroup-concepts">Concepts</h5>
+
+  <p>The <code data-x="attr-focusgroup">focusgroup</code> attribute's <span
+  data-x="concept-supported-tokens">supported tokens</span> are
+  <code data-x="attr-focusgroup-toolbar">toolbar</code>,
+  <code data-x="attr-focusgroup-tablist">tablist</code>,
+  <code data-x="attr-focusgroup-radiogroup">radiogroup</code>,
+  <code data-x="attr-focusgroup-listbox">listbox</code>,
+  <code data-x="attr-focusgroup-menu">menu</code>,
+  <code data-x="attr-focusgroup-menubar">menubar</code>,
+  <code data-x="attr-focusgroup-wrap">wrap</code>,
+  <code data-x="attr-focusgroup-nowrap">nowrap</code>,
+  <code data-x="attr-focusgroup-inline">inline</code>,
+  <code data-x="attr-focusgroup-block">block</code>,
+  <code data-x="attr-focusgroup-nomemory">nomemory</code>, and
+  <code data-x="attr-focusgroup-none">none</code>. Token matching is ASCII case-insensitive
+  (the algorithm below normalizes the attribute value to ASCII lowercase before processing).</p>
+
+  <div algorithm>
+  <p>To <dfn>determine the focusgroup state</dfn> given an element <var>element</var>:</p>
+
+  <ol>
+   <li><p>If <var>element</var> is neither an HTML element nor an SVG element, or if it has no
+   <code data-x="attr-focusgroup">focusgroup</code> attribute, then return <i>inactive</i>.</p></li>
+
+   <li><p>Let <var>value</var> be the attribute's value, <span>converted to ASCII
+   lowercase</span>.</p></li>
+
+   <li><p>Let <var>input</var> be the result of <span data-x="split a string on ASCII
+   whitespace">splitting <var>value</var> on ASCII whitespace</span>.</p></li>
+
+   <li><p>If <var>input</var> contains "<code data-x="attr-focusgroup-none">none</code>", then
+   return <i>opted out</i>.</p></li>
+
+   <li><p>Let <var>behavior</var> be the first token in <var>input</var> that is a recognized
+   <span>behavior token</span>, or null if none match.</p></li>
+
+   <li><p>If <var>behavior</var> is null, then return <i>inactive</i>.</p></li>
+
+   <li><p>Let <var>modifiers</var> be the set of recognized <span data-x="modifier tokens">modifier
+   tokens</span> present in <var>input</var>.</p></li>
+
+   <li><p>Let <var>axes</var> be the set of axes corresponding to the <code
+   data-x="attr-focusgroup-inline">inline</code> and <code
+   data-x="attr-focusgroup-block">block</code> tokens in <var>modifiers</var>, or the default axes
+   for <var>behavior</var> if neither token is present.</p></li>
+
+   <li><p>Let <var>wrapping</var> be the default wrapping for <var>behavior</var>. If exactly one
+   of <code data-x="attr-focusgroup-wrap">wrap</code> and <code
+   data-x="attr-focusgroup-nowrap">nowrap</code> is in <var>modifiers</var>, then set
+   <var>wrapping</var> to true for <code data-x="attr-focusgroup-wrap">wrap</code>, or false
+   otherwise.</p></li>
+
+   <li><p>Let <var>memory</var> be true if <var>modifiers</var> does not contain <code
+   data-x="attr-focusgroup-nomemory">nomemory</code>, or false otherwise.</p></li>
+
+   <li><p>Return an <i>active</i> state with <var>behavior</var>, enabled axes <var>axes</var>,
+   wrapping <var>wrapping</var>, and memory <var>memory</var>.</p></li>
+  </ol>
+  </div>
+
+  <p>An element's <dfn>focusgroup state</dfn> is the result of <span
+  data-x="determine the focusgroup state">determining the focusgroup state</span> given that
+  element.</p>
+
+  <p><dfn data-x="behavior token">Behavior tokens</dfn> identify the intended composite interaction
+  and determine the default axis and wrapping settings for <span>directional navigation</span>
+  among <span data-x="focus group item">focus group items</span>.</p>
+
+  <p class="note">A behavior token identifies the author's intended composite interaction.
+  Modifier tokens customize that interaction but do not identify one on their own. Requiring a
+  behavior token also ties the requested navigation to a recognizable widget pattern for which
+  accessibility semantics can be defined. It does not require the author to specify an explicit
+  ARIA role or guarantee a particular assistive-technology interaction mode.</p>
+
+  <p>The behaviors specified here use linear navigation: directional input moves forwards or
+  backwards through an ordered sequence of <span data-x="focus group item">focus group
+  items</span>. Enabling both axes does not create two-dimensional or nearest-neighbor navigation;
+  both axes navigate the same sequence.</p>
+
+  <p>The following <span data-x="behavior token">behavior tokens</span> are recognized. Their
+  <dfn>default modifiers</dfn> specify the axis and wrapping settings used when no corresponding
+  override applies. An explicit axis selection replaces the default axes. Exactly one of <code
+  data-x="attr-focusgroup-wrap">wrap</code> or <code data-x="attr-focusgroup-nowrap">nowrap</code>
+  overrides the default wrapping; if both or neither are specified, the default wrapping
+  applies. These defaults determine the <span>focusgroup state</span>; they do not add tokens
+  to the attribute's value.</p>
+
+  <p class="note">The widget patterns below describe the intent of each token; the patterns
+  do not define additional keyboard behavior or role mappings.</p>
+
+  <table>
+   <caption>Behavior tokens and defaults</caption>
+   <thead>
+    <tr>
+     <th>Behavior
+     <th>Widget pattern
+     <th>Default axis
+     <th>Default wrapping
+   <tbody>
+    <tr>
+     <td><dfn data-x="attr-focusgroup-toolbar"><code>toolbar</code></dfn>
+     <td>A <code data-x="attr-aria-role-toolbar">toolbar</code> groups controls for related actions.
+     <td>Inline
+     <td>No wrapping
+    <tr>
+     <td><dfn data-x="attr-focusgroup-tablist"><code>tablist</code></dfn>
+     <td>A <code data-x="attr-aria-role-tablist">tablist</code> groups tabs for switching panels.
+     <td>Inline
+     <td>Wrapping
+    <tr>
+     <td><dfn data-x="attr-focusgroup-radiogroup"><code>radiogroup</code></dfn>
+     <td>A <code data-x="attr-aria-role-radiogroup">radiogroup</code> groups mutually exclusive
+     choices.
+     <td>Inline and block
+     <td>Wrapping
+    <tr>
+     <td><dfn data-x="attr-focusgroup-listbox"><code>listbox</code></dfn>
+     <td>A <code data-x="attr-aria-role-listbox">listbox</code> offers options for selection.
+     <td>Block
+     <td>No wrapping
+    <tr>
+     <td><dfn data-x="attr-focusgroup-menu"><code>menu</code></dfn>
+     <td>A <code data-x="attr-aria-role-menu">menu</code> offers commands or choices.
+     <td>Block
+     <td>Wrapping
+    <tr>
+     <td><dfn data-x="attr-focusgroup-menubar"><code>menubar</code></dfn>
+     <td>A <code data-x="attr-aria-role-menubar">menubar</code> presents menu choices in a bar.
+     <td>Inline
+     <td>Wrapping
+  </table>
+
+  <p>The following <dfn>modifier tokens</dfn> customize the selected behavior. The <span>last
+  focused item</span> memory is enabled by default for all behaviors.</p>
+
+  <table>
+   <caption>Modifier tokens and effects</caption>
+   <thead>
+    <tr>
+     <th>Modifier
+     <th>Effect
+   <tbody>
+    <tr>
+     <td><dfn data-x="attr-focusgroup-wrap"><code>wrap</code></dfn>
+     <td>Enables navigation to wrap from the last item to the first, and vice versa, unless
+     <code data-x="attr-focusgroup-nowrap">nowrap</code> is also specified.
+    <tr>
+     <td><dfn data-x="attr-focusgroup-nowrap"><code>nowrap</code></dfn>
+     <td>Disables wrapping unless <code data-x="attr-focusgroup-wrap">wrap</code> is also specified.
+    <tr>
+     <td><dfn data-x="attr-focusgroup-inline"><code>inline</code></dfn>
+     <td>Selects the inline axis. Without <code data-x="attr-focusgroup-block">block</code>,
+     replaces the default axis selection with only the inline axis.
+    <tr>
+     <td><dfn data-x="attr-focusgroup-block"><code>block</code></dfn>
+     <td>Selects the block axis. Without <code data-x="attr-focusgroup-inline">inline</code>,
+     replaces the default axis selection with only the block axis.
+    <tr>
+     <td><dfn data-x="attr-focusgroup-nomemory"><code>nomemory</code></dfn>
+     <td>Disables the <span>last focused item</span> memory when re-entering the focus group.
+  </table>
+
+  <p>The special token <dfn data-x="attr-focusgroup-none"><code>none</code></dfn> opts the element
+  and its descendants out of any ancestor focus group and prevents the element from becoming a
+  <span>focus group owner</span>.</p>
+
+  <p>If specified, the attribute must contain either only the <code
+  data-x="attr-focusgroup-none">none</code> token, or exactly one <span>behavior token</span> and
+  zero or more <span>modifier tokens</span>, in any order. It must not contain unrecognized or
+  duplicate tokens or both <code data-x="attr-focusgroup-wrap">wrap</code> and <code
+  data-x="attr-focusgroup-nowrap">nowrap</code>.</p>
+
+  <p class="note">For example, <code data-x="">focusgroup="menubar block wrap nowrap"</code> is
+  invalid, but still enables the block axis and uses the wrapping default for <code
+  data-x="attr-focusgroup-menubar">menubar</code>.</p>
+
+  <div class="example">
+   <p>The following illustrate how explicit modifiers interact with behavior token defaults:</p>
+   <ul>
+    <li><p><code data-x="">focusgroup="menubar"</code> &mdash; inline axis, wrapping (both from
+    defaults).</p></li>
+    <li><p><code data-x="">focusgroup="menubar block"</code> &mdash; block axis (explicit overrides
+    default inline), wrapping (from default).</p></li>
+    <li><p><code data-x="">focusgroup="menubar block inline"</code> &mdash; both axes, wrapping
+    (from default).</p></li>
+    <li><p><code data-x="">focusgroup="menubar nowrap"</code> &mdash; inline axis (from default), no
+    wrapping (explicit overrides default wrap).</p></li>
+   </ul>
+  </div>
+
+  <p>A <dfn>focus group owner</dfn> is an element whose <span>focusgroup state</span> is
+  <i>active</i>.</p>
+
+  <p>An element <dfn>blocks ancestor focus groups</dfn> if its <span>focusgroup state</span> is
+  <i>opted out</i> or it is in its <span>node document</span>'s <span>top layer</span>.</p>
+
+  <div algorithm>
+  <p>To find the <dfn>focus group owner of</dfn> an element <var>element</var>:</p>
+
+  <ol>
+   <li><p>If <var>element</var> is not in the <span>flat tree</span>, then return null.</p></li>
+
+   <li>
+    <p>While <var>element</var> is not null:</p>
+
+    <ol>
+     <li><p>If <var>element</var> <span>blocks ancestor focus groups</span>, then return
+     null.</p></li>
+
+     <li><p>Set <var>element</var> to its parent element in the <span>flat tree</span>, or null
+     if it has no such parent.</p></li>
+
+     <li><p>If <var>element</var> is a <span>focus group owner</span>, then return
+     <var>element</var>.</p></li>
+    </ol>
+   </li>
+
+   <li><p>Return null.</p></li>
+  </ol>
+  </div>
+
+  <p>The <dfn>focus group scope</dfn> of a <span>focus group owner</span> consists of the elements
+  for which that owner is the <span data-x="focus group owner of">focus group owner</span>.</p>
+
+  <p class="note">A nested focus group owner can itself be a focus group item in the parent
+  group, and can represent a parent segment if sequentially focusable. Directional navigation
+  from the nested owner follows the parent group; navigation from items owned by the nested
+  group follows that group.</p>
+
+  <p class="note">For example, consider an empty focusable toolbar "N" between buttons "A"
+  and "B" in an outer toolbar. The outer group's arrow sequence is "A", "N", "B". If "N"
+  has <code data-x="attr-focusgroupstart">focusgroupstart</code>, it can also serve as the
+  outer segment's entry from either direction. Giving "N" its own focusable items separates
+  the outer segment after "N"; arrow navigation within the inner group does not reach "A"
+  or "B".</p>
+
+  <p>An element's <dfn>focus group traversal order</dfn> is the list of its descendant
+  elements in <span>flat tree</span> tree order. <ref>CSSSCOPING</ref></p>
+
+  <p class="note">The <span>focus group traversal order</span> determines directional
+  destinations and which elements represent each segment, not where those representatives occur
+  in the <span>sequential focus navigation order</span>. That order still uses HTML's
+  <span data-x="tabindex-ordered focus navigation scope">tabindex-ordered focus navigation
+  scopes</span>.</p>
+
+  <div algorithm>
+  <p>To compute the <dfn data-x="focus group segment">focus group segments</dfn> given a
+  <span>focus group owner</span> <var>owner</var>, its <span>focus group traversal order</span>
+  <var>order</var>, and the currently focused area's <span>DOM anchor</span>
+  <var>anchor</var>:</p>
+
+  <ol>
+   <li><p>Let <var>segments</var> and <var>segment</var> be empty lists.</p></li>
+
+   <li>
+    <p>For each <var>element</var> of <var>order</var>:</p>
+
+    <ol>
+     <li><p>If <var>element</var> is in <var>owner</var>'s <span>focus group scope</span>,
+     then append <var>element</var> to <var>segment</var> if it is a <span>focus group item</span>
+     or is <var>anchor</var>.</p></li>
+
+     <li>
+      <p>If <var>element</var> <span>blocks ancestor focus groups</span> or is a <span>focus
+      group owner</span>, and no other such element is between <var>element</var> and
+      <var>owner</var> in the <span>flat tree</span>, then:</p>
+
+      <ol>
+       <li><p>Let <var>excluded</var> be <var>element</var>'s <span>focus group traversal
+       order</span>, prepending <var>element</var> if it <span>blocks ancestor focus
+       groups</span>.</p></li>
+
+       <li><p>If <var>excluded</var> contains <var>anchor</var>, a <span>focus group item</span>,
+       or the <span>DOM anchor</span> of a <span>focusable area</span> that is an
+       <span>ordinary sequential focus candidate</span>, then append
+       <var>segment</var> to <var>segments</var> if it contains a <span>focus group item</span>,
+       and set <var>segment</var> to an empty list.</p></li>
+      </ol>
+     </li>
+    </ol>
+   </li>
+
+   <li><p>If <var>segment</var> contains a <span>focus group item</span>, then append it to
+   <var>segments</var>.</p></li>
+
+   <li><p>Return <var>segments</var>.</p></li>
+  </ol>
+  </div>
+
+  <p>An <dfn>ordinary sequential focus candidate</dfn> is a <span>focusable area</span> that is
+  <span>sequentially focusable</span> and whose <span>DOM anchor</span> is not <span>inert</span>.</p>
+
+  <div class="example">
+
+   <p>The following example illustrates how focus group segments are formed:</p>
+
+   <pre><code class="html">&lt;div focusgroup="toolbar"&gt;
+  &lt;button tabindex="0"&gt;A&lt;/button&gt;        &lt;!-- Segment 1 --&gt;
+  &lt;button tabindex="0"&gt;B&lt;/button&gt;        &lt;!-- Segment 1 --&gt;
+  &lt;span focusgroup="none"&gt;
+    &lt;button tabindex="0"&gt;C&lt;/button&gt;      &lt;!-- Not in focusgroup (opted out) --&gt;
+  &lt;/span&gt;
+  &lt;button tabindex="0"&gt;D&lt;/button&gt;  &lt;!-- Segment 2 (new segment after opt-out) --&gt;
+  &lt;button tabindex="0"&gt;E&lt;/button&gt;        &lt;!-- Segment 2 --&gt;
+&lt;/div&gt;</code></pre>
+
+   <p>In this example, buttons "A" and "B" form the first segment, while
+   buttons D and E form a second segment. The opted-out span containing button C creates a
+   boundary between the segments.</p>
+
+   <p class="note"><span data-x="directional navigation">Directional navigation</span> can cross
+   the segment boundary without stopping at C. In <span>sequential focus navigation</span>
+   (<kbd>Tab</kbd>/<kbd>Shift+Tab</kbd>), each segment has its own entry element, and C keeps its
+   ordinary sequential eligibility.</p>
+
+  </div>
+
+  <p>A <dfn>focus group item</dfn> is an element that is a <span>focusable area</span>
+  within a <span>focus group scope</span> and whose <span>tabindex
+  value</span> is not a negative integer.</p>
+
+  <div algorithm>
+  <p>To determine whether a <span>focus group item</span> <var>item</var> is <dfn>excluded from
+  sequential focus navigation</dfn>:</p>
+
+  <ol>
+   <li><p>Let <var>owner</var> be the <span>focus group owner of</span> <var>item</var>.</p></li>
+
+   <li><p>Let <var>navigable</var> be <var>item</var>'s <span>node navigable</span>.</p></li>
+
+   <li><p>Let <var>area</var> be null if <var>navigable</var> is null, or the <span
+   data-x="currently focused area of a top-level traversable">currently focused area</span> of
+   <var>navigable</var>'s <span data-x="nav-top">top-level traversable</span> otherwise.</p></li>
+
+   <li><p>Let <var>anchor</var> be <var>area</var>'s <span>DOM anchor</span> if <var>area</var> is
+   not null and its <span>DOM anchor</span> is an element, or null otherwise.</p></li>
+
+   <li><p>Let <var>conflict</var> be the <span>focused key conflict element</span> given
+   <var>area</var>. If <var>conflict</var> is not null, is not <var>item</var>, has
+   <var>owner</var> as its <span>focus group owner of</span>, and either is a <span>focusable
+   area</span> or is the <span>DOM anchor</span> of <var>area</var> and <var>area</var> is a
+   scrollable region, then return false.</p></li>
+
+   <li><p>Let <var>segments</var> be the <span data-x="focus group segment">focus group
+   segments</span> given <var>owner</var>, its <span>focus group traversal order</span>, and
+   <var>anchor</var>.</p></li>
+
+   <li><p>Let <var>segment</var> be the entry of <var>segments</var> that contains
+   <var>item</var>.</p></li>
+
+   <li><p>Return true if <var>item</var> is not the <span>entry element of a focus group
+   segment</span> given <var>owner</var>, <var>segment</var>, and <var>anchor</var>;
+   otherwise return false.</p></li>
+  </ol>
+  </div>
+
+  <p>Each element has a <dfn>last focused item</dfn>, initially null. This focus group state
+  stores the element that was last focused as a <span>focus group item</span> of that owner while
+  memory was enabled. It is separate from any focus restoration state for dialogs or popovers.</p>
+
+  <div algorithm w-nodev>
+  <p>The following <span data-x="concept-element-attributes-change-ext">attribute change
+  steps</span> are used for the <code data-x="attr-focusgroup">focusgroup</code> content
+  attribute:</p>
+
+  <ol>
+   <li><p>If <var>localName</var> is not <code data-x="attr-focusgroup">focusgroup</code> or
+   <var>namespace</var> is not null, then return.</p></li>
+
+   <li><p>If <var>element</var> is no longer a <span>focus group owner</span>, then set
+   <var>element</var>'s <span>last focused item</span> to null.</p></li>
+  </ol>
+  </div>
+
+  <p class="note">Elements with <code data-x="attr-tabindex">tabindex="-1"</code> within a
+  <span>focus group scope</span> are not <span data-x="focus group item">focus group items</span>
+  and are not reachable via <span>directional navigation</span>. However, if such an element
+  becomes focused through other means (e.g., programmatically or via mouse click), the user can
+  navigate away from it using <span>directional navigation</span> to reach <span data-x="focus
+  group item">focus group items</span>, unless the focused element is a <span>key conflict
+  element</span> for the relevant axis (in which case its native behavior takes precedence).</p>
+
+  <h5 id="focusgroup-top-layer-interaction">Top layer interaction</h5>
+
+  <p class="note">A popover, modal <code>dialog</code>, or other element in the <span>top
+  layer</span> blocks ancestor groups without disabling its own <code
+  data-x="attr-focusgroup">focusgroup</code> attribute. A remembered item in an excluded subtree
+  cannot be chosen as an <span data-x="entry element of a focus group segment">entry
+  element</span> while excluded, but being in the top layer does not itself clear memory.</p>
+
+  <div class="example">
+
+   <p>When the popover is hidden, <span>directional navigation</span> in the toolbar moves among
+   the four buttons. When the popover is shown and enters the <span>top layer</span>, its subtree
+   is excluded from the toolbar's <span>focus group scope</span>:</p>
+
+   <pre><code class="html">&lt;div focusgroup="toolbar wrap" role="toolbar"
+     aria-label="Text formatting"&gt;
+  &lt;button tabindex="0" type="button" popovertarget="color-picker"
+          popovertargetaction="show"&gt;Text color&lt;/button&gt;
+  &lt;button tabindex="0" type="button"&gt;Bold&lt;/button&gt;
+  &lt;button tabindex="0" type="button"&gt;Italic&lt;/button&gt;
+  &lt;div id="color-picker" popover&gt;
+    &lt;button tabindex="0" type="button"&gt;Red&lt;/button&gt;
+    &lt;button tabindex="0" type="button"&gt;Green&lt;/button&gt;
+    &lt;button tabindex="0" type="button"&gt;Blue&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;button tabindex="0" type="button"&gt;Underline&lt;/button&gt;
+&lt;/div&gt;</code></pre>
+
+   <p>The toolbar's directional navigation skips the popover's buttons. When shown, the popover
+   separates the toolbar's <span data-x="focus group segment">segments</span>. The popover's
+   buttons are not subject to the toolbar's entry selection rule. They remain in the ordinary
+   <span>sequential focus navigation order</span> even if "Text color" is skipped during the
+   search. If "Text color" is the segment's entry and has focus, <kbd>Tab</kbd> from it can
+   enter the popover.</p>
+
+  </div>
+
+  <div class="example">
+
+   <p>If the popover defines its own <code data-x="attr-focusgroup">focusgroup</code>, that inner
+   focusgroup operates independently:</p>
+
+   <pre><code class="html">&lt;div focusgroup="toolbar wrap" role="toolbar"
+     aria-label="Text formatting"&gt;
+  &lt;button tabindex="0" type="button" popovertarget="color-picker"
+          popovertargetaction="show"&gt;Text color&lt;/button&gt;
+  &lt;button tabindex="0" type="button"&gt;Bold&lt;/button&gt;
+  &lt;div id="color-picker" popover focusgroup="radiogroup" role="radiogroup"
+       aria-label="Color palette"&gt;
+    &lt;button tabindex="0" type="button" role="radio" aria-checked="true"&gt;Red&lt;/button&gt;
+    &lt;button tabindex="0" type="button" role="radio" aria-checked="false"&gt;Green&lt;/button&gt;
+    &lt;button tabindex="0" type="button" role="radio" aria-checked="false"&gt;Blue&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;button tabindex="0" type="button"&gt;Underline&lt;/button&gt;
+&lt;/div&gt;</code></pre>
+
+   <p>The popover's subtree is excluded from the parent toolbar's focus group when shown. Once
+   focus moves into the popover, its own <code
+   data-x="attr-focusgroup-radiogroup">radiogroup</code> focusgroup provides independent
+   <span>directional navigation</span> among the color choices.</p>
+
+   <p>The markup shows focus movement only. The author still needs to handle activation and
+   update <code data-x="">aria-checked</code> to change the selected color.</p>
+
+  </div>
+
+  <h5 id="focusgroup-aria-role-inference">Accessibility</h5>
+
+  <p class="note">This specification defines focus group navigation for HTML and SVG elements.
+  The <a href="https://github.com/w3c/aria/pull/2778">proposed HTML-AAM mappings</a> describe
+  how a <span>behavior token</span> could inform role inference on HTML elements. Focus group
+  navigation does not depend on these proposed mappings or an explicit <code
+  data-x="attr-aria-role">role</code>. Authors can use an explicit role when needed or specify
+  <a href="https://w3c.github.io/aria/#aria-orientation"><code data-x="">aria-orientation</code></a>
+  when the widget's orientation differs from the role's default.</p>
+
+  <h5 id="focusgroup-focus-handling">Focus handling</h5>
+
+  <p>Focus groups handle directional input and limit which group items are sequential focus
+  stops. They do not activate items or change selection.</p>
+
+  <h6 id="focusgroup-event-handling">Event handling</h6>
+
+  <div algorithm w-nodev>
+  <p>For a <code data-x="event-keydown">keydown</code> event <var>event</var> dispatched for
+  keyboard input in a <span>top-level traversable</span> <var>traversable</var>, let
+  <var>original area</var> be the <span
+  data-x="currently focused area of a top-level traversable">currently focused area</span> of
+  <var>traversable</var> immediately before dispatch, and let <var>anchor</var> be that area's
+  <span>DOM anchor</span>, or null if the area is null. As a default action, the user agent
+  must run the following steps before ordinary scrolling for the key, unless native editing
+  behavior already handled the key. The steps return true if focus changed during the focus
+  group action, or false otherwise.</p>
+
+  <ol>
+   <li><p>If <var>event</var>'s <span>canceled flag</span> is set or its <code
+   data-x="dom-Event-isTrusted">isTrusted</code> attribute is false, then return false.</p></li>
+
+   <li><p>If any of <var>event</var>'s <code data-x="">ctrlKey</code>, <code
+   data-x="">altKey</code>, <code data-x="">metaKey</code>, or <code data-x="">shiftKey</code>
+   attributes are true, then return false. <ref>UIEVENTS</ref></p></li>
+
+   <li><p>If <var>original area</var> is null or the <span data-x="currently focused area of a
+   top-level traversable">currently focused area</span> of <var>traversable</var> is not
+   <var>original area</var>, then return false.</p></li>
+
+   <li><p>If <var>anchor</var> is not an element, then return false.</p></li>
+
+   <li><p>Let <var>key</var> be <var>event</var>'s <code data-x="">key</code> attribute value,
+   interpreted according to <a href="https://www.w3.org/TR/uievents-key/">UI Events KeyboardEvent
+   key Values</a>. <ref>UIEVENTS</ref></p></li>
+
+   <li><p>If <var>key</var> is "<code data-x="">ArrowUp</code>", "<code
+   data-x="">ArrowRight</code>", "<code data-x="">ArrowDown</code>", or "<code
+   data-x="">ArrowLeft</code>", then return the result of <span
+   data-x="move focus within a focus group">moving focus within a focus group</span> given
+   <var>anchor</var>, <var>traversable</var>, and <var>key</var>.</p></li>
+
+   <li><p>If <var>key</var> is "<code data-x="">Home</code>" or "<code data-x="">End</code>",
+   and the user agent supports those bindings for focus groups, then return the result of
+   <span data-x="move focus within a focus group">moving focus within a focus group</span> given
+   <var>anchor</var>,
+   <var>traversable</var>, and <var>key</var>.</p></li>
+
+   <li><p>Return false.</p></li>
+  </ol>
+
+  <p>If these steps return true, then do not perform any other default action for the key.
+  Otherwise, these steps do not prevent other applicable default actions, such as scrolling.
+  <code data-x="event-keyup">keyup</code> events do not trigger focus group navigation.</p>
+  </div>
+
+  <p class="note">Authors who need to handle arrow keys, <kbd>Home</kbd>, or <kbd>End</kbd>
+  for custom behavior can call <code data-x="dom-Event-preventDefault">preventDefault()</code>
+  on the <code data-x="event-keydown">keydown</code> event to prevent the above default
+  actions from occurring.</p>
+
+  <p class="note">User agents can also support <span>directional navigation</span> through other
+  input methods, such as a game controller's directional pad.</p>
+
+  <h6 id="focusgroup-directional-navigation">Directional navigation</h6>
+
+  <div algorithm w-nodev>
+  <p>To determine the <dfn>focus group direction for an arrow key</dfn> <var>key</var> and
+  an element <var>anchor</var>:</p>
+
+  <ol>
+   <li><p>Let <var>side</var> be top, right, bottom, or left for "<code
+   data-x="">ArrowUp</code>", "<code data-x="">ArrowRight</code>", "<code
+   data-x="">ArrowDown</code>", or "<code data-x="">ArrowLeft</code>", respectively.</p></li>
+
+   <li><p>Using <var>anchor</var>'s <span data-x="computed value">computed</span> writing mode
+   and direction, map <var>side</var> to its <a
+   href="https://drafts.csswg.org/css-writing-modes-4/#logical-directions">flow-relative
+   side</a>.</p></li>
+
+   <li><p>Return inline-forward, inline-backward, block-forward, or block-backward if
+   <var>side</var> maps to inline-end, inline-start, block-end, or block-start,
+   respectively.</p></li>
+  </ol>
+  </div>
+
+  <div algorithm w-nodev>
+  <p>To <dfn>move focus within a focus group</dfn> given an element <var>anchor</var>, a
+  <span>top-level traversable</span> <var>traversable</var>, and an arrow key, "<code
+  data-x="">Home</code>", or "<code data-x="">End</code>" <var>key</var>:</p>
+
+  <ol>
+   <li><p>Let <var>owner</var> be the <span>focus group owner of</span> <var>anchor</var>.
+   If <var>owner</var> is null, then return false.</p></li>
+
+   <li><p>Let <var>old area</var> be <var>traversable</var>'s <span
+   data-x="currently focused area of a top-level traversable">currently focused area</span>.
+   If <var>old area</var> is null or its <span>DOM anchor</span> is not <var>anchor</var>,
+   then return false.</p></li>
+
+   <li><p>Let <var>order</var> be <var>owner</var>'s <span>focus group traversal order</span>,
+   and let <var>items</var> be the <span data-x="focus group item">focus group items</span> in
+   <var>order</var> whose <span>focus group owner of</span> is <var>owner</var>, in the same
+   order. If <var>items</var> is empty, then return false.</p></li>
+
+   <li><p>Let <var>next item</var> be null.</p></li>
+
+   <li>
+    <p>If <var>key</var> is "<code data-x="">Home</code>" or "<code
+    data-x="">End</code>", then:</p>
+
+    <ol>
+     <li><p>If <span data-x="find a key conflict element">finding a key conflict
+     element</span> given <var>old area</var>, <var>owner</var>, and <var>key</var> returns an
+     element, then return false.</p></li>
+
+     <li><p>Set <var>next item</var> to the first item in <var>items</var> if <var>key</var> is
+     "<code data-x="">Home</code>", or the last item otherwise.</p></li>
+    </ol>
+   </li>
+
+   <li>
+    <p>Otherwise:</p>
+
+    <ol>
+     <li><p>Let <var>direction</var> be the <span>focus group direction for an arrow key</span>
+     given <var>key</var> and <var>anchor</var>.</p></li>
+
+     <li><p>Let <var>axis</var> be inline if <var>direction</var> is inline-forward or
+     inline-backward, or block otherwise.</p></li>
+
+     <li><p>If <var>axis</var> is not among <var>owner</var>'s <span>focusgroup state</span>'s
+     enabled axes, then return false.</p></li>
+
+     <li><p>If <span data-x="find a key conflict element">finding a key conflict
+     element</span> given <var>old area</var>, <var>owner</var>, and <var>key</var> returns an
+     element, then return false.</p></li>
+
+     <li><p>Let <var>forward</var> be true if <var>direction</var> is inline-forward or
+     block-forward, or false otherwise.</p></li>
+
+     <li><p>Set <var>next item</var> to the first item in <var>items</var> after
+     <var>anchor</var> in <var>order</var> if <var>forward</var> is true, or the last item before
+     <var>anchor</var> otherwise. If there is no such item and <var>owner</var>'s
+     <span>focusgroup state</span>'s wrapping is true, then set <var>next item</var> to the
+     first item in <var>items</var> if <var>forward</var> is true, or the last item
+     otherwise.</p></li>
+    </ol>
+   </li>
+
+   <li><p>If <var>next item</var> is null or is <var>anchor</var>, then return false.</p></li>
+
+   <li><p>Run the <span>focusing steps</span> for <var>next item</var> with <i>focus trigger</i>
+   set to "<code data-x="">other</code>". If <var>traversable</var>'s <span
+   data-x="currently focused area of a top-level traversable">currently focused area</span> did
+   not change from <var>old area</var> during those steps, then return false.</p></li>
+
+   <li><p>Return true, even if a focus event listener redirected focus back to <var>old
+   area</var>.</p></li>
+  </ol>
+  </div>
+
+  <h6 id="focusgroup-entry-element">Determining the entry element for sequential
+  focus navigation</h6>
+
+  <div algorithm w-nodev>
+  <p>To find the <dfn>entry element of a focus group segment</dfn> given a <span>focus group
+  owner</span> <var>owner</var>, a <span>focus group segment</span> <var>segment</var>, and an
+  element or null <var>anchor</var>, run the following steps. They return an element or null
+  without changing focus or updating the owner's <span>last focused item</span>:</p>
+
+  <ol>
+   <li><p>Let <var>eligible items</var> be the <span data-x="focus group item">focus group
+   items</span> in <var>segment</var> that are <span data-x="ordinary sequential focus
+   candidate">ordinary sequential focus candidates</span>, in the same order.</p></li>
+
+   <li><p>If <var>eligible items</var> is empty, then return null.</p></li>
+
+   <li><p>If <var>anchor</var> is in <var>segment</var>, then return <var>anchor</var> if it is
+   in <var>eligible items</var>, or null otherwise.</p></li>
+
+   <li><p>Let <var>remembered item</var> be <var>owner</var>'s <span>last focused item</span>.
+   If <var>owner</var>'s <span>focusgroup state</span>'s memory is true and <var>remembered
+   item</var> is in <var>eligible items</var>, then return <var>remembered item</var>.</p></li>
+
+   <li><p>If an item in <var>eligible items</var> has a <code
+   data-x="attr-focusgroupstart">focusgroupstart</code> attribute and is an HTML or SVG element,
+   then return the first such item.</p></li>
+
+   <li><p>Return the first item in <var>eligible items</var>.</p></li>
+  </ol>
+  </div>
+
+  <p class="note">All <span data-x="focus group item">focus group items</span> in a <span>focus
+  group segment</span> share the same <span>focus group owner</span>.</p>
+
+  <p class="note">A nested group with directional destinations can split an outer segment
+  even if none of its own items are sequentially focusable. The split does not make an inner
+  item a sequential focus stop.</p>
+
+  <p class="note">If the <span>sequential navigation search algorithm</span> enters the
+  <span>content navigable</span> of an <code>iframe</code> that is a segment's entry element and
+  finds no suitable area there, the search continues past the <code>iframe</code> in the requested
+  direction. This does not select another entry element for the segment.</p>
+
+  <p class="note">If a remembered item is hidden, disabled, detached, or temporarily excluded
+  from its group, it cannot be chosen while ineligible. The same element can be chosen again
+  when eligible, unless the owner has been disconnected or lost its active focusgroup state,
+  or another item has actually received focus in the group while memory was enabled. Merely
+  choosing a fallback does not overwrite memory.</p>
+
+  <div class="example">
+   <p>This example shows how opted-out elements create multiple focusgroup entry points.
+   The native buttons do not need explicit <code data-x="attr-tabindex">tabindex</code>
+   attributes to be focus group items:</p>
+
+   <pre><code class="html">&lt;div focusgroup="toolbar wrap" role="toolbar" aria-label="Text formatting"&gt;
+  &lt;button type="button"&gt;Bold&lt;/button&gt;
+  &lt;button type="button"&gt;Italic&lt;/button&gt;
+  &lt;span focusgroup="none"&gt;
+    &lt;button type="button"&gt;Help&lt;/button&gt;
+    &lt;button type="button"&gt;Shortcuts&lt;/button&gt;
+  &lt;/span&gt;
+  &lt;button type="button"&gt;Underline&lt;/button&gt;
+&lt;/div&gt;</code></pre>
+
+   <p>Sequential focus navigation behavior:</p>
+   <ol>
+    <li><p><strong>Entering from before the focus group:</strong> Pressing
+    <kbd>Tab</kbd> focuses "Bold" (first focus group item).</p></li>
+
+    <li><p><strong>Tab from "Bold":</strong> Focuses "Help" (opted-out elements remain
+    in sequential navigation order).</p></li>
+
+    <li><p><strong>Tab from "Help":</strong> Focuses "Shortcuts" (normal sequential
+    navigation within opted-out subtree).</p></li>
+
+    <li><p><strong>Tab from "Shortcuts":</strong> Enters the second <span>focus group
+    segment</span>, focusing "Underline".</p></li>
+
+    <li><p><strong>Shift+Tab from "Help":</strong> Moves focus back to the focus group
+    segment before "Help", focus will be set on "Bold".</p></li>
+   </ol>
+
+   <p class="note"><span data-x="directional navigation">Directional navigation</span> can cross
+   segment boundaries. Moving forward from "Italic" moves focus directly to "Underline".</p>
+  </div>
+
+  <div class="example">
+   <p>This example shows a tablist with manual activation and disabled
+   memory. Because <code data-x="attr-focusgroup-tablist">tablist</code> carries <code
+   data-x="attr-focusgroup-inline">inline</code> and <code
+   data-x="attr-focusgroup-wrap">wrap</code> as <span>default modifiers</span>, only <code
+   data-x="attr-focusgroup-nomemory">nomemory</code> needs to be specified explicitly:</p>
+
+   <pre><code class="html">&lt;div focusgroup="tablist nomemory" role="tablist"
+     aria-label="Common Operating Systems"&gt;
+  &lt;button type="button" role="tab" id="tab-1" aria-selected="false"
+          aria-controls="tabpanel-1"&gt;macOS&lt;/button&gt;
+  &lt;button type="button" role="tab" id="tab-2" aria-selected="true"
+          aria-controls="tabpanel-2"
+          focusgroupstart&gt;Windows&lt;/button&gt;
+  &lt;button type="button" role="tab" id="tab-3" aria-selected="false"
+          aria-controls="tabpanel-3"&gt;Linux&lt;/button&gt;
+&lt;/div&gt;
+&lt;div id="tabpanel-1" role="tabpanel" tabindex="0"
+     aria-labelledby="tab-1" hidden&gt; … &lt;/div&gt;
+&lt;div id="tabpanel-2" role="tabpanel" tabindex="0"
+     aria-labelledby="tab-2"&gt; … &lt;/div&gt;
+&lt;div id="tabpanel-3" role="tabpanel" tabindex="0"
+     aria-labelledby="tab-3" hidden&gt; … &lt;/div&gt;</code></pre>
+
+   <p>With <code data-x="attr-focusgroup-nomemory">nomemory</code>, focus returns to the
+   selected tab on re-entry if the author keeps <code
+   data-x="attr-focusgroupstart">focusgroupstart</code> on that tab. Script is needed to
+   implement activation and update selection.</p>
+  </div>
+
+  <div class="example">
+   <p>This example shows a toolbar where the <code
+   data-x="attr-focusgroupstart">focusgroupstart</code> attribute designates a
+   preferred entry point:</p>
+
+   <pre><code class="html">&lt;div focusgroup="toolbar" role="toolbar" aria-label="Text formatting"&gt;
+  &lt;button tabindex="0" type="button"&gt;Undo&lt;/button&gt;
+  &lt;button tabindex="0" type="button"&gt;Redo&lt;/button&gt;
+  &lt;button tabindex="0" type="button" focusgroupstart&gt;Bold&lt;/button&gt;
+  &lt;button tabindex="0" type="button"&gt;Italic&lt;/button&gt;
+  &lt;button tabindex="0" type="button"&gt;Underline&lt;/button&gt;
+&lt;/div&gt;</code></pre>
+
+   <p>Sequential focus navigation behavior:</p>
+   <ol>
+    <li><p><strong>Entering from before:</strong> Pressing <kbd>Tab</kbd> focuses "Bold"
+    (has <code data-x="attr-focusgroupstart">focusgroupstart</code>, taking precedence
+    over the first item in <span>focus group traversal order</span>).</p></li>
+
+    <li><p><strong>After arrow navigation to "Italic":</strong> Pressing <kbd>Tab</kbd>
+    to leave and then <kbd>Shift+Tab</kbd> to return focuses "Italic" (memory of last
+    focused item takes precedence over <code
+    data-x="attr-focusgroupstart">focusgroupstart</code>).</p></li>
+   </ol>
+  </div>
+
+  <h6 id="focusgroup-key-conflict-elements">Key conflict elements</h6>
+
+  <p>A <dfn>key conflict element</dfn> is an element that has native (built-in) keyboard behavior
+  that conflicts with focus group navigation from the focused area.</p>
+
+  <p>Determine whether a key conflicts based on the native behavior of the element on the
+  user's platform, not on whether a script listens for or cancels the key event. If the
+  focused area is a scrollable region, treat its native scrolling as a control action of
+  its <span>DOM anchor</span> for each arrow key that scrolls the region, even at a scroll limit.
+  Ordinary scrolling of an ancestor after no focus group move is not a conflict.</p>
+
+  <p>For keyboard actions that <span data-x="focus another option">move focus between
+  options</span> in a <code>select</code> with <span>base appearance</span>, the native control
+  action belongs to the <code>select</code> element, not the focused <code>option</code>.</p>
+
+  <div algorithm w-nodev>
+  <p>To <dfn>find a key conflict element</dfn> given a focused <span>focusable area</span>
+  <var>area</var> whose <span>DOM anchor</span> is an element, a <span>focus group owner</span>
+  <var>owner</var>, and an optional arrow key, "<code data-x="">Home</code>", "<code
+  data-x="">End</code>", or null <var>key</var> (default null):</p>
+
+  <ol>
+   <li><p>Let <var>element</var> be <var>area</var>'s <span>DOM anchor</span>.</p></li>
+
+   <li><p>Let <var>keys</var> be a list containing <var>key</var> if it is not null.
+   Otherwise, let <var>keys</var> be the arrow keys whose <span
+   data-x="focus group direction for an arrow key">focus group directions</span> for
+   <var>element</var> are on an enabled axis in <var>owner</var>'s
+   <span>focusgroup state</span>.</p></li>
+
+   <li>
+    <p>While <var>element</var> is not null:</p>
+
+    <ol>
+     <li><p>If <var>key</var> is null and <var>element</var> is <var>owner</var>, then return
+     null.</p></li>
+
+     <li><p>If <var>element</var> has a native control action from <var>area</var> for
+     any key in <var>keys</var>, then return <var>element</var>.</p></li>
+
+     <li><p>Set <var>element</var> to its parent element in the <span>flat tree</span>, or null
+     if no such element exists.</p></li>
+    </ol>
+   </li>
+
+   <li><p>Return null.</p></li>
+  </ol>
+  </div>
+
+  <div algorithm w-nodev>
+  <p>To find the <dfn>focused key conflict element</dfn> given a focused <span>focusable
+  area</span> or null <var>area</var>:</p>
+
+  <ol>
+   <li><p>If <var>area</var> is null, then return null.</p></li>
+
+   <li><p>Let <var>element</var> be <var>area</var>'s <span>DOM anchor</span>.</p></li>
+
+   <li><p>If <var>element</var> is not an element, then return null.</p></li>
+
+   <li><p>Let <var>owner</var> be the <span data-x="focus group owner of">focus group owner</span>
+   of <var>element</var>.</p></li>
+
+   <li><p>If <var>owner</var> is null, then return null.</p></li>
+
+   <li><p>Return the result of <span data-x="find a key conflict element">finding a key conflict
+   element</span> given <var>area</var> and <var>owner</var>.</p></li>
+  </ol>
+  </div>
+
+  <p class="note">These steps start at the actual focused area's DOM anchor, which can be inside a
+  shadow tree. The <code data-x="dom-documentorshadowroot-activeElement">activeElement</code> API
+  can instead return the shadow host. The <span>flat tree</span> walk does not cross from the
+  active document of an <code>iframe</code> to the embedding element.</p>
+
+  <div class="example">
+   <p>Examples of elements that are typically key conflict elements include:</p>
+
+   <ul class="brief">
+    <li><code>input</code> elements (most, but not all types use arrow keys)</li>
+    <li><code>textarea</code> elements</li>
+    <li><code>select</code> elements when the arrow-key axis used by the
+    focusgroup is the same axis used by the select element</li>
+    <li>Elements with the <code data-x="attr-contenteditable">contenteditable</code> attribute</li>
+    <li>Elements whose scrollable region is focused and natively scrolls in the same axis as the
+    focus group</li>
+    <li><code>audio</code> and <code>video</code> elements with visible controls</li>
+   </ul>
+  </div>
+
+  <p>A <span>key conflict element</span> that is itself a <span>focus group item</span> can be
+  reached via <span>directional navigation</span>. (Other focusable <span data-x="key conflict
+  element">key conflict elements</span>, such as those with <code
+  data-x="attr-tabindex">tabindex="-1"</code>,
+  are not reachable via <span>directional navigation</span>, but the user can still focus them
+  through other means such as programmatic focus or pointer interaction.) While focus is on or
+  within such an element, its native behavior takes precedence on the conflicting axes.</p>
+
+  <p>While the <span>focused key conflict element</span> is a <span>focusable area</span> or is
+  the <span>DOM anchor</span> of the focused scrollable region, focus group exclusions do not
+  apply to other items with the same <span data-x="focus group owner of">focus group owner</span>.
+  Those items still have to qualify for <span>sequential focus navigation</span> under its usual
+  rules. The key conflict element itself remains subject to the ordinary entry selection rule.
+  Elements outside that focus group, including those in opted-out subtrees, retain their ordinary
+  sequential focus navigation behavior.</p>
+
+  <p class="note">On most desktop platforms, <span>sequential focus navigation</span> is
+  triggered by <kbd>Tab</kbd> (forward) and <kbd>Shift+Tab</kbd> (backward). On other
+  platforms (such as TV remotes or game controllers), the user agent determines the
+  appropriate input for sequential navigation.</p>
+
+  <p class="note">This exception makes other group items available while focus is on or within
+  a native key handler. It does not skip internal focus stops or override native keyboard
+  handling. For example, forward sequential navigation from a video host first searches its
+  internal scope. If it has no eligible internal stop, navigation continues outside the video.
+  Some native controls consume sequential-navigation keys themselves.</p>
+
+  <p class="note"><span data-x="key conflict element">Key conflict elements</span> are
+  determined by the user agent based on native element behavior. Elements where authors
+  have added scripted arrow key handlers (e.g., via <code
+  data-x="event-keydown">keydown</code> event listeners that call <code
+  data-x="dom-Event-preventDefault">preventDefault()</code>) are not automatically
+  treated as key conflict elements. Authors who add such handlers can manage conflicts
+  by opting the element out with the <code data-x="attr-focusgroup-none">none</code> token in
+  <code data-x="attr-focusgroup">focusgroup</code>, by limiting the focusgroup's axis via <code
+  data-x="attr-focusgroup-inline">inline</code> or <code
+  data-x="attr-focusgroup-block">block</code> to avoid the conflicting axis, or by
+  implementing an activation step to enter the element and an escape step (such as
+  <kbd>Escape</kbd>) to leave it.</p>
+
+  <div class="example">
+   <p>In this toolbar example, the search input is a key conflict element:</p>
+
+   <pre><code class="html">&lt;div focusgroup="toolbar" role="toolbar" aria-label="Text formatting"&gt;
+  &lt;button type="button"&gt;Bold&lt;/button&gt;
+  &lt;button type="button"&gt;Italic&lt;/button&gt;
+  &lt;input type="text" placeholder="Search"&gt; &lt;!-- Key conflict element --&gt;
+  &lt;button&gt;Go&lt;/button&gt;
+  &lt;button type="button"&gt;Save&lt;/button&gt;
+  &lt;button type="button"&gt;Print&lt;/button&gt;
+&lt;/div&gt;</code></pre>
+
+   <p>Because the search input is a <span>key conflict element</span>,
+   <kbd>Tab</kbd>/<kbd>Shift+Tab</kbd> while it has focus moves to the adjacent
+   <span>focus group item</span>:</p>
+   <ul>
+    <li><p>While the input has focus, focus group navigation does not override the platform's
+    native text-cursor commands.</p></li>
+
+    <li><p>Pressing <kbd>Tab</kbd> from the input moves focus to "Go" (the next
+    <span>focus group item</span>).</p></li>
+
+    <li><p>Pressing <kbd>Shift</kbd>+<kbd>Tab</kbd> from the input moves focus to "Italic"
+    (the previous <span>focus group item</span>).</p></li>
+   </ul>
+  </div>
+
+  <h6 id="focusgroup-scrolling-interactions">Scrolling interactions</h6>
+
+  <p class="note">When an arrow key moves focus within a focus group, it does not also scroll the
+  page as a separate default action. At a nonwrapping edge, or on an axis that the group does
+  not handle, scrolling can still be the key's default action.</p>
+
+  <div class="example">
+   <p>This example shows a focus group inside a scroll container:</p>
+
+   <pre><code class="html">&lt;div style="height: 200px; overflow: auto;"&gt;
+  &lt;div focusgroup="listbox block"&gt;
+    &lt;div tabindex="0"&gt;Item 1&lt;/div&gt;
+    &lt;div tabindex="0"&gt;Item 2&lt;/div&gt;
+    &lt;div tabindex="0"&gt;Item 3&lt;/div&gt;
+    &lt;!-- Items 4-97 would be here, creating a long scrollable list --&gt;
+    &lt;div tabindex="0"&gt;Item 98&lt;/div&gt;
+    &lt;div tabindex="0"&gt;Item 99&lt;/div&gt;
+    &lt;div tabindex="0"&gt;Item 100&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;</code></pre>
+
+   <p>Up and Down move focus between the list items. At a nonwrapping edge, the key can
+   scroll the container instead.</p>
+  </div>
+
+  <div class="example">
+   <p>This example shows nested focusgroups in a menubar/menu pattern. Each focusgroup is
+   independent:</p>
+
+   <pre><code class="html">&lt;ul focusgroup="menubar" role="menubar"
+     aria-label="Mythical University"&gt;
+  &lt;li role="none"&gt;
+    &lt;button type="button" role="menuitem" aria-haspopup="menu"
+            popovertarget="aboutpop"&gt;About&lt;/button&gt;
+    &lt;ul focusgroup="menu" role="menu" id="aboutpop" aria-label="About" popover&gt;
+      &lt;li role="none"&gt;
+        &lt;a role="menuitem" href="…" autofocus&gt;Overview&lt;/a&gt;
+      &lt;/li&gt;
+      &lt;li role="none"&gt;&lt;a role="menuitem" href="…"&gt;Administration&lt;/a&gt;&lt;/li&gt;
+    &lt;/ul&gt;
+  &lt;/li&gt;
+  &lt;li role="none"&gt;
+    &lt;button type="button" role="menuitem" aria-haspopup="menu"
+            popovertarget="admitpop"&gt;Admissions&lt;/button&gt;
+    &lt;ul focusgroup="menu" role="menu" id="admitpop" aria-label="Admissions" popover&gt;
+      &lt;li role="none"&gt;&lt;a role="menuitem" href="…" autofocus&gt;Apply&lt;/a&gt;&lt;/li&gt;
+      &lt;li role="none"&gt;&lt;a role="menuitem" href="…"&gt;Visit&lt;/a&gt;&lt;/li&gt;
+    &lt;/ul&gt;
+  &lt;/li&gt;
+&lt;/ul&gt;</code></pre>
+
+   <p>What to notice:</p>
+   <ul class="brief">
+    <li>Items in the submenus navigate in their own focus groups. While a popover is in the
+    top layer, it does not participate in the ancestor menubar group.</li>
+    <li>Focus placement on the menus is handled by the <code data-x="attr-popover">popover</code>
+    and <code data-x="attr-fe-autofocus">autofocus</code> attribute behaviors, not by
+    focusgroup.</li>
+   </ul>
+  </div>
+
+
+
+  <h4 id="the-focusgroupstart-attribute">The <code
+  data-x="attr-focusgroupstart">focusgroupstart</code> attribute</h4>
+
+  <dl class="domintro">
+   <dt><var>element</var> . <code subdfn data-x="dom-focusGroupStart">focusGroupStart</code></dt>
+
+   <dd><p>Reflects the <code data-x="attr-focusgroupstart">focusgroupstart</code> content
+   attribute.</p></dd>
+  </dl>
+
+  <p>The <dfn element-attr for="htmlsvg-global"><code
+  data-x="attr-focusgroupstart">focusgroupstart</code></dfn> content attribute is a
+  <span>boolean attribute</span> that may be specified on HTML and SVG elements.</p>
+
+  <p class="note">This attribute marks a preferred <span data-x="entry element of a focus group
+  segment">entry element</span> for the item's segment. If the focused area's DOM anchor is in the
+  segment, the segment has no entry unless that anchor is eligible. Otherwise, an eligible
+  remembered item takes precedence when memory is enabled.</p>
 
 
   <h3>Assigning keyboard shortcuts</h3>
@@ -163319,6 +164383,16 @@ interface <dfn interface>External</dfn> {
      <td> "<code data-x="attr-fetchpriority-auto">auto</code>";
           "<code data-x="attr-fetchpriority-high">high</code>";
           "<code data-x="attr-fetchpriority-low">low</code>"
+    <tr>
+     <th> <code data-x="">focusgroup</code>
+     <td> <span data-x="attr-focusgroup">HTML and SVG elements</span>
+     <td> Establishes a focus group for <span>directional navigation</span>
+     <td> <span>Set of space-separated tokens</span>*
+    <tr>
+     <th> <code data-x="">focusgroupstart</code>
+     <td> <span data-x="attr-focusgroupstart">HTML and SVG elements</span>
+     <td> Marks a preferred entry element for a focus group segment
+     <td> <span>Boolean attribute</span>
     <tr>
      <th> <code data-x="">for</code>
      <td> <code data-x="attr-label-for">label</code>
