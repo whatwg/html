@@ -102259,8 +102259,9 @@ enum <dfn enum>NavigationHistoryBehavior</dfn> {
     </ol>
    </li>
 
-   <li><p>Run the <span>navigate event intercept commit handler steps</span> given
-   <var>navigation</var>, <var>navigateEvent</var>, and <var>apiMethodTracker</var>.</p></li>
+   <li><p>If <var>navigateEvent</var> is non-null, then run the <span>navigate event intercept
+   commit handler steps</span> given <var>navigation</var>, <var>navigateEvent</var>, and
+   <var>apiMethodTracker</var>.</p></li>
 
    <li><p><span>Clean up after running script</span> given <var>navigation</var>'s <span>relevant
    settings object</span>.</p></li>
@@ -103581,8 +103582,9 @@ const p2 = navigation.navigate(url2).finished;</code></pre>
    <span>"<code>AbortError</code>"</span> <code>DOMException</code> created in
    <var>navigation</var>'s <span data-x="concept-relevant-realm">relevant realm</span>.</p></li>
 
-   <li><p>If <var>event</var>'s <span>dispatch flag</span> is set, then set <var>event</var>'s
-   <span>canceled flag</span> to true.</p></li>
+   <li><p>If <var>event</var>'s <span>dispatch flag</span> is set and <var>event</var>'s <code
+   data-x="dom-Event-cancelable">cancelable</code> attribute value is true, then set
+   <var>event</var>'s <span>canceled flag</span> to true.</p></li>
 
    <li><p><span data-x="abort a NavigateEvent">Abort</span> <var>event</var> given
    <var>error</var>.</p></li>
@@ -104258,6 +104260,11 @@ callback <dfn callback>NavigationInterceptHandler</dfn> = <span data-x="idl-Prom
    <code>DOMException</code>.</p></li>
 
    <li><p>If <span>this</span>'s <span>dispatch flag</span> is unset, then throw an
+   <span>"<code>InvalidStateError</code>"</span> <code>DOMException</code>.</p></li>
+
+   <li><p>If <span>this</span>'s <span data-x="concept-NavigateEvent-abort-controller">abort
+   controller</span>'s <span data-x="concept-AbortController-signal">signal</span> is <span
+   data-x="AbortSignal-aborted">aborted</span>, then throw an
    <span>"<code>InvalidStateError</code>"</span> <code>DOMException</code>.</p></li>
 
    <li>
@@ -105139,6 +105146,19 @@ interface <dfn interface>NavigationDestination</dfn> {
      given <var>navigation</var>.</p></li>
 
      <li><p>Return false.</p></li>
+    </ol>
+   </li>
+
+   <li>
+    <p>If <var>event</var>'s <span data-x="concept-NavigateEvent-abort-controller">abort
+    controller</span>'s <span data-x="concept-AbortController-signal">signal</span> is <span
+    data-x="AbortSignal-aborted">aborted</span>:</p>
+
+    <ol>
+     <li><p><span>Inform the navigation API about aborting navigation</span> in
+     <var>navigable</var>.</p></li>
+
+     <li><p>Return true.</p></li>
     </ol>
    </li>
 
@@ -110699,22 +110719,7 @@ location.href = '#foo';</code></pre>
    data-x="fire-navigate-prr-navigationAPIState">navigationAPIState</i> set to
    <var>destinationNavigationAPIState</var>.</p></li>
 
-   <li>
-    <p>If <var>continue</var> is false:</p>
-
-    <ol>
-     <li>
-      <p>If <var>navigation</var>'s <span>ongoing <code data-x="event-navigate">navigate</code>
-      event</span> is not null, then <span>set the ongoing navigation</span> of <var>navigable</var>
-      to <var>navigationId</var>.</p>
-
-      <p class="note">This makes intercepted hash navigations cancelable by browser UI or <code
-      data-x="dom-window-stop">window.stop()</code>.</p>
-     </li>
-
-     <li><p>Return.</p></li>
-    </ol>
-   </li>
+   <li><p>If <var>continue</var> is false, then return.</p></li>
 
    <li>
     <p>Let <var>historyEntry</var> be a new <span>session history entry</span>, with</p>
@@ -116287,13 +116292,21 @@ new PaymentRequest(&hellip;); // Allowed to use
    document</span>.</p></li>
 
    <li>
-    <p>If <var>document</var>'s <span>unload counter</span> is 0, and <var>navigable</var>'s
-    <span>ongoing navigation</span> is a <span>navigation ID</span>, then <span>set the ongoing
-    navigation</span> for <var>navigable</var> to null.</p>
+    <p>If <var>document</var>'s <span>unload counter</span> is 0:</p>
 
-    <p class="note">This will have the effect of aborting any ongoing navigations of
-    <var>navigable</var>, since at certain points during navigation, changes to the <span>ongoing
-    navigation</span> will cause further work to be abandoned.</p>
+    <ol>
+     <li><p><span>Inform the navigation API about aborting navigation</span> in
+     <var>navigable</var>.</p></li>
+
+     <li>
+      <p>If <var>navigable</var>'s <span>ongoing navigation</span> is a <span>navigation ID</span>,
+      then <span>set the ongoing navigation</span> for <var>navigable</var> to null.</p>
+
+      <p class="note">This will have the effect of aborting any ongoing navigations of
+      <var>navigable</var>, since at certain points during navigation, changes to the <span>ongoing
+      navigation</span> will cause further work to be abandoned.</p>
+     </li>
+    </ol>
    </li>
 
    <li><p><span>Abort a document and its descendants</span> given <var>document</var>.</p></li>
@@ -127203,10 +127216,19 @@ document.body.appendChild(frame)</code></pre>
     #4723</a> for more background.</p>
    </li>
 
-   <li><p>If <var>document</var>'s <span>node navigable</span> is non-null and
-   <var>document</var>'s <span>node navigable</span>'s <span>ongoing navigation</span> is a
-   <span>navigation ID</span>, then <span data-x="nav-stop">stop loading</span>
-   <var>document</var>'s <span>node navigable</span>.</p></li>
+   <li><p>Let <var>navigable</var> be <var>document</var>'s <span>node navigable</span>.</p></li>
+
+   <li>
+    <p>If <var>navigable</var> is non-null:</p>
+
+    <ol>
+     <li><p><span>Inform the navigation API about aborting navigation</span> in
+     <var>navigable</var>.</p></li>
+
+     <li><p>If <var>navigable</var>'s <span>ongoing navigation</span> is a <span>navigation
+     ID</span>, then <span data-x="nav-stop">stop loading</span> <var>navigable</var>.</p></li>
+    </ol>
+   </li>
 
    <li><p>For each <span>shadow-including inclusive descendant</span> <var>node</var> of
    <var>document</var>, <span>erase all event listeners and handlers</span> given
