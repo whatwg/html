@@ -14761,6 +14761,7 @@ https://software.hixie.ch/utilities/js/live-dom-viewer/?%3C%21DOCTYPE%20HTML%3E%
    <li><code data-x="handler-ondragstart">ondragstart</code></li>
    <li><code data-x="handler-ondrop">ondrop</code></li>
    <li><code data-x="handler-ondurationchange">ondurationchange</code></li>
+   <li><code data-x="handler-oneditabilitychanged">oneditabilitychanged</code></li>
    <li><code data-x="handler-onemptied">onemptied</code></li>
    <li><code data-x="handler-onended">onended</code></li>
    <li><code data-x="handler-onerror">onerror</code>*</li>
@@ -89711,6 +89712,12 @@ body { display:none }
    <li><p>Let <var>value</var> be the given value, <span>converted to ASCII
    lowercase</span>.</p></li>
 
+   <li><p>Let <var>previouslyEditable</var> be false.</p></li>
+
+   <li><p>If the <code data-x="selector-read-write">:read-write</code>
+   <span>pseudo-class</span> matches <span>this</span>'s <span>document element</span>, then
+   set <var>previouslyEditable</var> to true.</p></li>
+
    <li>
     <p>If <var>value</var> is "<code data-x="">on</code>" and <span>this</span>'s <span>design mode
     enabled</span> is false:</p>
@@ -89728,6 +89735,20 @@ body { display:none }
 
    <li><p>If <var>value</var> is "<code data-x="">off</code>", then set <span>this</span>'s
    <span>design mode enabled</span> to false.</p></li>
+
+   <li><p>Let <var>currentlyEditable</var> be false.</p></li>
+
+   <li><p>If <code data-x="selector-read-write">:read-write</code>
+   <span>pseudo-class</span> matches <span>this</span>'s <span>document element</span>, then
+   set <var>currentlyEditable</var> to true.</p></li>
+
+   <li><p>If <var>currentlyEditable</var> is not equal to <var>previouslyEditable</var>
+   and <span>this</span>'s <span>document element</span> is not null,
+   then <span data-x="concept-event-fire">fire an event</span>
+   named <code data-x="event-editabilitychanged">editabilitychanged</code> at
+   <span>this</span>'s <span>document element</span>
+   with <code data-x="dom-Event-composed">composed</code>
+   set to true and <code data-x="dom-Event-bubbles">bubbles</code> set to true.</p></li>
   </ol>
   </div>
 
@@ -89796,6 +89817,64 @@ body { display:none }
   selection</dfn> algorithm are defined in <cite>execCommand</cite>. <ref>EXECCOMMAND</ref></p>
 
   </div>
+
+  <h4>The <code data-x="event-editabilitychanged">editabilitychanged</code> event</h4>
+  <p>The set of editable regions in a document can change in a variety of ways,
+  including changes to the <code data-x="attr-contenteditable">contenteditable</code>,
+  <code data-x="attr-fe-disabled">disabled</code>,
+  <code data-x="attr-input-readonly">readonly</code>, and
+  <code data-x="attr-input-type">type</code>
+  attributes, or through the
+  <a href="https://w3c.github.io/edit-context/">EditContext API</a>.
+  The <code data-x="event-editabilitychanged">editabilitychanged</code> event
+  offers a way to listen to these changes. This event is of particular importance
+  to extensions since they may need up-to-date information about which portions of a webpage
+  are editable to provide features such as autofill and grammar checking.</p>
+  <div algorithm>
+  <p>The following <span data-x="concept-element-attributes-change-ext">attribute change
+  steps</span> are used for firing the
+  <code data-x="event-editabilitychanged">editabilitychanged</code> event,
+  given <var>element</var>, <var>localName</var>, <var>oldValue</var>,
+  <var>value</var>, and <var>namespace</var>:</p>
+
+  <ol>
+   <li><p>If <var>element</var> is not <span>connected</span>, then return.</p></li>
+   <li><p>For each <span>inclusive descendant</span> <var>target</var>
+   of <var>element</var> in <span>tree order</span>,</p>
+   <p class="note">This algorithm needs to traverse all descendants of <var>element</var> since
+   setting the <code data-x="attr-fe-disabled">disabled</code> attribute on a
+   <code>fieldset</code> disables all its descendant form controls.</p>
+   <ol>
+    <li><p>If <var>target</var>'s <span data-x="dom-parent">parent</span> is
+    <span>editable</span>, then continue.</p></li>
+    <li><p>Let <var>previouslyEditable</var> be false.</p></li>
+    <li><p>If the <code data-x="selector-read-write">:read-write</code>
+    <span>pseudo-class</span> matched <var>target</var> prior to this attribute change,
+    then set <var>previouslyEditable</var> to true.</p></li>
+    <li><p>Let <var>currentlyEditable</var> be false.</p></li>
+    <li><p>If the <code data-x="selector-read-write">:read-write</code>
+    <span>pseudo-class</span> matches <var>target</var>,
+    then set <var>currentlyEditable</var> to true.</p></li>
+    <li><p>If <var>previouslyEditable</var> is equal to <var>currentlyEditable</var>,
+    then continue.</p></li>
+    <li><p><span>Assert</span>: <var>namespace</var> is null and <var>localName</var> is
+    <code data-x="attr-contenteditable">contenteditable</code>,
+    <code data-x="attr-input-type">type</code>,
+    <code data-x="attr-input-readonly">readonly</code>, or
+    <code data-x="attr-fe-disabled">disabled</code>.</p></li>
+    <li><p><span>Queue an element task</span> on the <span>DOM manipulation task source</span>
+    to <span data-x="concept-event-fire">fire an event</span>
+    named <code data-x="event-editabilitychanged">editabilitychanged</code> at <var>target</var>
+    with <code data-x="dom-Event-composed">composed</code>
+    set to true and <code data-x="dom-Event-bubbles">bubbles</code> set to true.</p></li>
+   </ol></li>
+  </ol>
+  </div>
+
+  <p class="note">This event is not fired when an element with editable text is inserted into
+  or removed from a document. Keeping track of the set of editable regions
+  in a document requires also using a <code>MutationObserver</code>
+  to detect insertions and removals.</p>
 
   <h4>Spelling and grammar checking</h4>
 
@@ -126617,6 +126696,7 @@ typedef <span>OnBeforeUnloadEventHandlerNonNull</span>? <dfn typedef>OnBeforeUnl
     <tr><td><dfn attribute for="HTMLElement,Document,Window,GlobalEventHandlers"><code data-x="handler-ondragstart">ondragstart</code></dfn> <td> <code data-x="event-dnd-dragstart">dragstart</code> <!-- widely used -->
     <tr><td><dfn attribute for="HTMLElement,Document,Window,GlobalEventHandlers"><code data-x="handler-ondrop">ondrop</code></dfn> <td> <code data-x="event-dnd-drop">drop</code>
     <tr><td><dfn attribute for="HTMLElement,Document,Window,GlobalEventHandlers"><code data-x="handler-ondurationchange">ondurationchange</code></dfn> <td> <code data-x="event-media-durationchange">durationchange</code>
+    <tr><td><dfn attribute for="HTMLElement,Document,Window,GlobalEventHandlers"><code data-x="handler-oneditabilitychanged">oneditabilitychanged</code></dfn> <td> <code data-x="event-editabilitychanged">editabilitychanged</code>
     <tr><td><dfn attribute for="HTMLElement,Document,Window,GlobalEventHandlers"><code data-x="handler-onemptied">onemptied</code></dfn> <td> <code data-x="event-media-emptied">emptied</code>
     <tr><td><dfn attribute for="HTMLElement,Document,Window,GlobalEventHandlers"><code data-x="handler-onended">onended</code></dfn> <td> <code data-x="event-media-ended">ended</code>
     <tr><td><dfn attribute for="HTMLElement,Document,Window,GlobalEventHandlers"><code data-x="handler-onformdata">onformdata</code></dfn> <td> <code data-x="event-formdata">formdata</code>
@@ -126792,6 +126872,7 @@ typedef <span>OnBeforeUnloadEventHandlerNonNull</span>? <dfn typedef>OnBeforeUnl
   attribute <span>EventHandler</span> <span data-x="handler-ondragstart">ondragstart</span>;
   attribute <span>EventHandler</span> <span data-x="handler-ondrop">ondrop</span>;
   attribute <span>EventHandler</span> <span data-x="handler-ondurationchange">ondurationchange</span>;
+  attribute <span>EventHandler</span> <span data-x="handler-oneditabilitychanged">oneditabilitychanged</span>;
   attribute <span>EventHandler</span> <span data-x="handler-onemptied">onemptied</span>;
   attribute <span>EventHandler</span> <span data-x="handler-onended">onended</span>;
   attribute <span>OnErrorEventHandler</span> <span data-x="handler-onerror">onerror</span>;
@@ -164325,6 +164406,12 @@ interface <dfn interface>External</dfn> {
      <td> <span data-x="event handler content attributes">Event handler content attribute</span>
 
     <tr>
+     <th id="ix-handler-oneditabilitychanged"> <code data-x="">oneditabilitychanged</code>
+     <td> <span data-x="handler-oneditabilitychanged">HTML elements</span>
+     <td> <code data-x="event-editabilitychanged">editabilitychanged</code> event handler
+     <td> <span data-x="event handler content attributes">Event handler content attribute</span>
+
+    <tr>
      <th id="ix-handler-onemptied"> <code data-x="">onemptied</code>
      <td> <span data-x="handler-onemptied">HTML elements</span>
      <td> <code data-x="event-media-emptied">emptied</code> event handler
@@ -165281,6 +165368,14 @@ INSERT INTERFACES HERE
      <td> <code>Event</code>
      <td> <code>NavigationHistoryEntry</code>
      <td> Fired when the <span>session history entry</span> corresponding to the <code>NavigationHistoryEntry</code> has been permanently evicted from session history and can no longer be traversed to
+
+    <tr> <!-- editabilitychanged -->
+     <td> <dfn event for="HTMLElement"><code data-x="event-editabilitychanged">editabilitychanged</code></dfn>
+     <td> <code>Event</code>
+     <td> Elements
+     <td> Fired at an <span>element</span> when its editability
+          (whether the  <code data-x="selector-read-write">:read-write</code>
+          <span>pseudo-class</span> matches it) changes.
 
     <tr> <!-- error -->
      <td> <dfn event for="Window,WorkerGlobalScope,HTMLElement,EventSource,Worker,SharedWorker,AbstractWorker"><code data-x="event-error">error</code></dfn>
