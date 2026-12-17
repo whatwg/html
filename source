@@ -67886,10 +67886,166 @@ interface <dfn interface>HTMLMenuBarElement</dfn> : <span>HTMLElement</span> {
   </div>
 
   <p>Each <code>menubar</code> or <code>menulist</code> element has a <dfn>contains invalid menu
-  content</dfn> boolean, initially false.</p>
+  content</dfn> boolean, initially false, and a <dfn>violation mode update scheduled</dfn> boolean,
+  initially false.</p>
 
-  <p class="XXX">TODO (dbaron): Set <span>contains invalid menu content</span> to true
-  sometimes!</p>
+  <p class="note">When a <code>menubar</code> or <code>menulist</code> element's <span>contains
+  invalid menu content</span> is true, menu-specific keyboard navigation is disabled, menu items
+  become <span>sequentially focusable</span>, and ARIA mappings treat the menu as a generic group
+  rather than a menu. These changes are done to ensure that all content remains accessible to users
+  of assistive technology; without them, menu navigation would leave some content undiscoverable to
+  users of assistive technology.</p>
+
+  <div algorithm>
+  <p>The <dfn>root menu container</dfn> of a <code>Node</code> <var>node</var> is the first
+  <code>menubar</code> or <code>menulist</code> element in <span>tree order</span> that is an
+  <span>inclusive ancestor</span> of <var>node</var>, or null if there is no such element.</p>
+  </div>
+
+  <div algorithm>
+  <p>To determine whether a <code>Node</code> <var>node</var> <dfn>is invalid menu content</dfn>,
+  run these steps:</p>
+
+  <ol>
+   <li><p>If <var>node</var> is a <code>Comment</code> node, then return false.</p></li>
+
+   <li><p>If <var>node</var> is a <code>Text</code> node whose <span
+   data-x="concept-cd-data">data</span> is empty or consists solely of <span>ASCII
+   whitespace</span>, then return false.</p></li>
+
+   <li>
+    <p>For each <span>inclusive ancestor</span> <var>ancestor</var> of <var>node</var>, in reverse
+    <span>tree order</span>:</p>
+
+    <ol>
+     <li><p>If <var>ancestor</var> is a <code>script</code> or <code>template</code> element, then
+     return false.</p></li>
+
+     <li><p>If <var>ancestor</var> is a <code>menubar</code> or <code>menulist</code> element, then
+     <span>break</span>.</p></li>
+    </ol>
+   </li>
+
+   <li><p>If <var>node</var> is an <code>a</code> element, then return true.</p></li>
+
+   <li>
+    <p>If <var>node</var> is an <code>Element</code>:</p>
+
+    <ol>
+     <li><p>If <var>node</var> has a <code data-x="attr-tabindex">tabindex</code> attribute, then
+     return true.</p></li>
+
+     <li><p>If <var>node</var> is an <span data-x="HTML elements">HTML element</span> and either
+     <var>node</var> is an <span>editing host</span> or <span>editable</span>, or (<var>node</var>
+     is <span>interactive content</span> and is not a <code>menubar</code> or <code>menulist</code>
+     element), then return true.</p></li>
+    </ol>
+   </li>
+
+   <li>
+    <p>If <var>node</var> is a <code>Text</code> node:</p>
+
+    <ol>
+     <li>
+      <p>For each <span>ancestor</span> <var>ancestor</var> of <var>node</var>, in reverse
+      <span>tree order</span>:</p>
+
+      <ol>
+       <li><p>If <var>ancestor</var> is a <code>menuitem</code>, <code>menuitemcheckbox</code>,
+       <code>menuitemradio</code>, or <code>legend</code> element, then return false.</p></li>
+
+       <li><p>If <var>ancestor</var> is a <code>menubar</code> or <code>menulist</code> element,
+       then return true.</p></li>
+      </ol>
+     </li>
+    </ol>
+   </li>
+
+   <li><p>Return false.</p></li>
+  </ol>
+  </div>
+
+  <div algorithm>
+  <p>To <dfn>schedule a menu violation mode update</dfn> given a <code>menubar</code> or
+  <code>menulist</code> element <var>menu</var>, run these steps:</p>
+
+  <ol>
+   <li><p>Let <var>root</var> be the <span>root menu container</span> of <var>menu</var>.</p></li>
+
+   <li><p>If <var>root</var> is null or <var>root</var> is not <span>connected</span>, then
+   return.</p></li>
+
+   <li><p>If <var>root</var>'s <span>violation mode update scheduled</span> is true, then
+   return.</p></li>
+
+   <li><p>Set <var>root</var>'s <span>violation mode update scheduled</span> to true.</p></li>
+
+   <li><p><span>Queue a microtask</span> to <span>update menu violation mode</span> given
+   <var>root</var>.</p></li>
+  </ol>
+  </div>
+
+  <div algorithm>
+  <p>To <dfn>update menu violation mode</dfn> given a <code>menubar</code> or <code>menulist</code>
+  element <var>root</var>, run these steps:</p>
+
+  <ol>
+   <li><p>Set <var>root</var>'s <span>violation mode update scheduled</span> to false.</p></li>
+
+   <li><p>If <var>root</var> is not <span>connected</span>, or <var>root</var> is not the <span>root
+   menu container</span> of <var>root</var>, then return.</p></li>
+
+   <li><p>Let <var>hasViolation</var> be true if any <span>inclusive descendant</span> of
+   <var>root</var> <span>is invalid menu content</span>; otherwise false.</p></li>
+
+   <li><p>For each <code>menubar</code> or <code>menulist</code> <span>inclusive descendant</span>
+   <var>menu</var> of <var>root</var>, set <var>menu</var>'s <span>contains invalid menu
+   content</span> to <var>hasViolation</var>.</p></li>
+  </ol>
+  </div>
+
+  <div algorithm>
+  <p>The <span>HTML element insertion steps</span> for <code>menubar</code> and
+  <code>menulist</code> elements, given <var>insertedNode</var>, are:</p>
+
+  <ol>
+   <li><p>If <var>insertedNode</var> is not <span>connected</span>, then return.</p></li>
+
+   <li><p>Let <var>root</var> be the <span>root menu container</span> of <var>insertedNode</var>'s
+   <span>parent</span>.</p></li>
+
+   <li>
+    <p>If <var>root</var> is not null:</p>
+
+    <ol>
+     <li><p>Set <var>insertedNode</var>'s <span>contains invalid menu content</span> to
+     <var>root</var>'s <span>contains invalid menu content</span>.</p></li>
+
+     <li><p><span>Schedule a menu violation mode update</span> given <var>root</var>.</p></li>
+    </ol>
+   </li>
+
+   <li><p>Otherwise, <span>schedule a menu violation mode update</span> given
+   <var>insertedNode</var>.</p></li>
+  </ol>
+  </div>
+
+  <div algorithm>
+  <p>The <span>HTML element removing steps</span> for <code>menubar</code> and <code>menulist</code>
+  elements, given <var>removedNode</var> and <var>oldParent</var>, are:</p>
+
+  <ol>
+   <li><p>Set <var>removedNode</var>'s <span>contains invalid menu content</span> to false.</p></li>
+  </ol>
+  </div>
+
+  <p>Whenever a descendant node is inserted into or removed from a <span>connected</span>
+  <code>menubar</code> or <code>menulist</code> element, or a <code
+  data-x="attr-tabindex">tabindex</code> or <code
+  data-x="attr-contenteditable">contenteditable</code> attribute is added, changed, or removed on an
+  <span>inclusive descendant</span> of a <span>connected</span> <code>menubar</code> or
+  <code>menulist</code> element, the user agent must <span>schedule a menu violation mode
+  update</span> given that <code>menubar</code> or <code>menulist</code> element.</p>
 
   <p>Each <code>menubar</code> or <code>menulist</code> element has a <dfn>last mouseup
   menuitem</dfn>, which is a <code>menuitem</code>, <code>menuitemcheckbox</code>, or
