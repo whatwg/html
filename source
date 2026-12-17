@@ -4005,7 +4005,6 @@ a.setAttribute('href', 'https://example.com/'); // change the content attribute 
      <li><dfn data-x-href="https://drafts.csswg.org/css-color-hdr/#hdr-headroom">HDR headroom</dfn></li>
      <li><dfn data-x-href="https://drafts.csswg.org/css-color-hdr/#linear-hdr-headroom">linear HDR headroom</dfn></li>
      <li><dfn data-x-href="https://drafts.csswg.org/css-color-hdr/#standard-dynamic-range">standard dynamic range</dfn></li>
-     <li><dfn data-x-href="https://drafts.csswg.org/css-color-hdr/#headroom-interpolation">interpolating colors based on headroom</dfn></li>
      <li>The <dfn data-x-href="https://drafts.csswg.org/css-color-hdr/#propdef-dynamic-range-limit">'dynamic-range-limit'</dfn> property</li>
     </ul>
 
@@ -77226,11 +77225,16 @@ console.log(pixels.data[2]);
   </div>
 
   <p>The <dfn data-x="concept-canvas-global-linear-hdr-headroom">global linear HDR headroom</dfn>
-  value gives a <span>linear HDR headroom</span> parameter that is used for tone mapping all images
-  and colors before they are rendered and composited onto the <span>output bitmap</span>. The value
-  ranges from 1.0 (tone mapping to the appearance on a <span>standard dynamic range</span> display)
-  through positive infinity (tone mapping to the greatest <span>linear HDR headroom</span> for which
-  the input is specified). It must initially have the value 1.0.</p>
+  value gives a <span>linear HDR headroom</span> parameter that is used to <span data-x="tone map
+  an image">tone map</span> input images before they are rendered onto the <span>output
+  bitmap</span>. The value ranges from 1.0 through positive infinity. It must initially have the
+  value 1.0.</p>
+
+  <p class="note">A value of 1.0 targets <span>standard dynamic range</span>, while positive
+  infinity targets an unbounded <span>linear HDR headroom</span> so that inputs are not compressed
+  for a lower headroom. Tone mapping does not clamp or project color values that fall outside the
+  target headroom; inputs without HDR metadata or a Perceptual Quantizer or Hybrid Log-Gamma
+  transfer function are left unchanged.</p>
 
   <div algorithm>
   <p>The <dfn attribute for="CanvasCompositing"><code
@@ -77575,14 +77579,11 @@ console.log(pixels.data[2]);
 
   <ol>
    <li>
-    <p>Let <var>headroom</var> be the context's <span
-    data-x="concept-canvas-global-linear-hdr-headroom">global linear HDR headroom</span>. <span
-    data-x="tone map an image">Tone map</span> input images to <var>headroom</var>, and evaluate
-    headroom-dependent CSS colors by <span>interpolating colors based on headroom</span> with
-    target <span>HDR headroom</span> log<sub>2</sub>(<var>headroom</var>). <span
-    data-x="Converting Colors">Convert</span> the resulting images and colors to the context's
-    <span data-x="concept-canvas-color-space">color space</span>, then render the shape or image
-    onto an infinite <span>transparent black</span> bitmap in the context's <span
+    <p><span data-x="tone map an image">Tone map</span> any input images to the context's <span
+    data-x="concept-canvas-global-linear-hdr-headroom">global linear HDR headroom</span>, <span
+    data-x="Converting Colors">convert</span> the resulting images and any input colors to the
+    context's <span data-x="concept-canvas-color-space">color space</span>, and then render the
+    shape or image onto an infinite <span>transparent black</span> bitmap in the context's <span
     data-x="concept-canvas-color-space">color space</span>, creating image <var>A</var>, as
     described in the previous sections. For shapes, the current fill, stroke, and line styles must
     be honored, and the stroke must itself also be subjected to the current transformation
@@ -77611,11 +77612,7 @@ console.log(pixels.data[2]);
    </li>
 
    <li><p><span>When shadows are drawn</span>, render the shadow from image <var>B</var>,
-   using the current shadow styles, evaluating the shadow color if it is headroom-dependent by
-   <span>interpolating colors based on headroom</span> with target <span>HDR headroom</span>
-   log<sub>2</sub>(<var>headroom</var>) and <span data-x="Converting Colors">converting</span> it
-   to the context's <span data-x="concept-canvas-color-space">color space</span>, creating image
-   <var>C</var>.</p></li>
+   using the current shadow styles, creating image <var>C</var>.</p></li>
 
    <li><p><span>When shadows are drawn</span>, composite <var>C</var> within the
    <span>clipping region</span> over the current <span>output bitmap</span> using the <span>current
@@ -78709,12 +78706,14 @@ dictionary <dfn dictionary>CanvasToneMapping</dfn> {
   <p>The <code>CanvasToneMappingMode</code> enumeration is used to specify the tone mapping of the
   canvas's backing store.</p>
 
-  <p>The "<dfn enum-value for="CanvasToneMappingMode"><code
-  data-x="dom-CanvasToneMappingMode-standard">standard</code></dfn>" value indicates <cite>SMPTE ST
-  2094-50</cite> tone mapping with a <code data-x="">ColorVolumeTransform</code> metadata group
-  containing a <code data-x="">HeadroomAdaptiveToneMap</code> metadata group whose <code
-  data-x="">BaselineHdrHeadroom</code> [sic] is 0 and whose <code
-  data-x="">NumAlternateImages</code> is 0. <ref>SMPTEST2094-50</ref></p>
+  <p>A bitmap whose tone mapping's <span data-x="canvas-tone-mapping-mode">mode</span> is
+  "<dfn enum-value for="CanvasToneMappingMode"><code
+  data-x="dom-CanvasToneMappingMode-standard">standard</code></dfn>" has a <cite>SMPTE ST
+  2094-50</cite> <code data-x="">ColorVolumeTransform</code> metadata group whose <code
+  data-x="">HdrReferenceWhite</code> [sic] metadata item is 203 and whose <code
+  data-x="">HeadroomAdaptiveToneMap</code> metadata group has a <code
+  data-x="">BaselineHdrHeadroom</code> [sic] of 0 and a <code
+  data-x="">NumAlternateImages</code> of 0. <ref>SMPTEST2094-50</ref></p>
 
   <p class="note">With this metadata, tone mapping does not change color values, and the <span>HDR
   headroom</span> of the bitmap is 0, limiting the output to <span>standard dynamic
@@ -78739,16 +78738,18 @@ dictionary <dfn dictionary>CanvasToneMapping</dfn> {
    needed.</p>
   </div>
 
-  <p>The "<dfn enum-value for="CanvasToneMappingMode"><code
-  data-x="dom-CanvasToneMappingMode-extended">extended</code></dfn>" value indicates <cite>SMPTE ST
-  2094-50</cite> tone mapping with a <code data-x="">ColorVolumeTransform</code> metadata group
-  containing a <code data-x="">HeadroomAdaptiveToneMap</code> metadata group whose <code
-  data-x="">BaselineHdrHeadroom</code> is the maximum value of 6 and whose <code
-  data-x="">NumAlternateImages</code> is 0. <ref>SMPTEST2094-50</ref></p>
+  <p>A bitmap whose tone mapping's <span data-x="canvas-tone-mapping-mode">mode</span> is
+  "<dfn enum-value for="CanvasToneMappingMode"><code
+  data-x="dom-CanvasToneMappingMode-extended">extended</code></dfn>" has a <cite>SMPTE ST
+  2094-50</cite> <code data-x="">ColorVolumeTransform</code> metadata group whose <code
+  data-x="">HdrReferenceWhite</code> metadata item is 203 and whose <code
+  data-x="">HeadroomAdaptiveToneMap</code> metadata group has a <code
+  data-x="">BaselineHdrHeadroom</code> of the maximum value of 6 and a <code
+  data-x="">NumAlternateImages</code> of 0. <ref>SMPTEST2094-50</ref></p>
 
   <p class="note">With this metadata, tone mapping does not change color values, and the <span>HDR
-  headroom</span> of the bitmap is 6, effectively allowing the output to use the output device's
-  full dynamic range.</p>
+  headroom</span> of the bitmap is 6, limiting the output to 6 stops above <span>standard dynamic
+  range</span> white, or a <span>linear HDR headroom</span> of 64.</p>
 
   <div class="example">
    <p>Suppose that the value (2.5, &minus;0.15, &minus;0.15) is written to an <span>output
@@ -78802,8 +78803,8 @@ dictionary <dfn dictionary>CanvasToneMapping</dfn> {
      <li><p>Let <var>white</var> be 203.</p></li>
 
      <li><p>If <var>image</var> has a <cite>SMPTE ST 2094-50</cite> <code
-     data-x="">HdrReferenceWhite</code> [sic] metadata item whose value in cd/m<sup>2</sup> is
-     greater than 0, then set <var>white</var> to that value.</p></li>
+     data-x="">HdrReferenceWhite</code> metadata item whose value in cd/m<sup>2</sup> is greater
+     than 0, then set <var>white</var> to that value.</p></li>
 
      <li><p>Otherwise, if <var>image</var> has diffuse white luminance metadata whose value in
      cd/m<sup>2</sup> is greater than 0, then set <var>white</var> to that value.</p></li>
@@ -78841,13 +78842,20 @@ dictionary <dfn dictionary>CanvasToneMapping</dfn> {
   data-x="">clli</code> box, or video bitstream metadata; mastering display maximum luminance
   metadata can come from sources such as a PNG <code data-x="">mDCV</code> chunk, an ISO BMFF <code
   data-x="">mdcv</code> box, or SMPTE ST 2086 video metadata; and diffuse white luminance metadata
-  can come from sources such as an ISO 22028-5 nominal diffuse white level.</p>
+  can come from sources such as an ISO 22028-5 nominal diffuse white level. As with color space
+  metadata, the carriage and precedence of these metadata items within a given container format are
+  left to that format's specification.</p>
 
   <p class="note">When <var>targetLinearHDRHeadroom</var> is positive infinity,
-  <var>targetHeadroom</var> is positive infinity, which causes <var>image</var> to be tone mapped to
-  the greatest <span>HDR headroom</span> for which it is specified.</p>
+  <var>targetHeadroom</var> is positive infinity, so <var>image</var> is tone mapped to the highest
+  headroom defined by its metadata, such as the greater of the base and alternate headrooms for a
+  gain map, or the greatest of <code data-x="">BaselineHdrHeadroom</code> and any <code
+  data-x="">AlternateHdrHeadroom</code> [sic] values for <cite>SMPTE ST 2094-50</cite> metadata.
+  This algorithm does not clamp or project color values that fall outside
+  <var>targetLinearHDRHeadroom</var>.</p>
   </div>
 
+  <div var-scope>
   <p>When the canvas's backing store bitmap is rendered to the output device, including when it is
   displayed through a <span data-x="offscreencanvas-placeholder">placeholder <code>canvas</code>
   element</span> or an <code>ImageBitmapRenderingContext</code>, it must first be <span data-x="tone
@@ -78855,10 +78863,13 @@ dictionary <dfn dictionary>CanvasToneMapping</dfn> {
   limited by the <code>canvas</code> element's <span>'dynamic-range-limit'</span> property, and
   then <span data-x="Converting Colors">converted</span> to the output device's color space. The
   <span>linear HDR headroom</span> of the result is the lesser of the <span>linear HDR
-  headroom</span> it was tone mapped to and the greatest <span>linear HDR headroom</span> for which
-  the bitmap is specified. Color values outside the output device's gamut at the result's
-  <span>linear HDR headroom</span> are projected into that gamut in an
-  <span>implementation-defined</span> manner.</p>
+  headroom</span> it was tone mapped to and 2<sup><var>maxHeadroom</var></sup>, where
+  <var>maxHeadroom</var> is the greatest of <code data-x="">BaselineHdrHeadroom</code> and any
+  <code data-x="">AlternateHdrHeadroom</code> values in the bitmap's <code
+  data-x="">HeadroomAdaptiveToneMap</code> metadata group. Color values outside the output
+  device's gamut at the result's <span>linear HDR headroom</span> are projected into that gamut in
+  an <span>implementation-defined</span> manner.</p>
+  </div>
 
   <p class="note">The algorithm for converting between color spaces can be found in the
   <span>Converting Colors</span> section of <cite>CSS Color</cite>. This color space conversion is
@@ -166177,7 +166188,7 @@ INSERT INTERFACES HERE
    <dd><cite><a href="https://drafts.csswg.org/selectors/">Selectors</a></cite>, E. Etemad, T. &Ccedil;elik, D. Glazman, I. Hickson, P. Linss, J. Williams. W3C.</dd>
 
    <dt id="refsSMPTEST2094-50">[SMPTEST2094-50]</dt>
-   <dd><cite><a href="https://github.com/SMPTE/st2094-50">SMPTE ST 2094-50: Dynamic Metadata for Color Volume Transform &mdash; Application #5</a></cite>. SMPTE.</dd>
+   <dd><cite><a href="https://smpte.io/doc/st2094-50/">SMPTE ST 2094-50: Dynamic Metadata for Color Volume Transform &mdash; Application #5</a></cite>. SMPTE.</dd>
 
    <dt id="refsSMS">[SMS]</dt>
    <dd>(Non-normative) <cite><a href="https://www.rfc-editor.org/rfc/rfc5724">URI Scheme for Global System for Mobile Communications (GSM) Short Message Service (SMS)</a></cite>, E. Wilde, A. Vaha-Sipila. IETF.</dd>
