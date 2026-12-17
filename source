@@ -103205,22 +103205,37 @@ interface <dfn interface>NavigationHistoryEntry</dfn> : <span>EventTarget</span>
       promise</span> for <var>apiMethodTracker</var> with a new
       <span>"<code>SecurityError</code>"</span> <code>DOMException</code> created in
       <var>navigation</var>'s <span data-x="concept-relevant-realm">relevant realm</span>.</p>
+     </li>
+
+     <li>
+      <p>If <var>result</var> is "<code data-x="">canceled-by-navigate</code>", then <span>queue a
+      global task</span> on the <span>navigation and traversal task source</span> given
+      <var>navigation</var>'s <span>relevant global object</span> to run the following steps:</p>
+
+      <ol>
+       <li><p>If <var>navigation</var>'s <span>upcoming traverse API method
+       trackers</span>[<var>key</var>] <span data-x="map exists">exists</span> and is
+       <var>apiMethodTracker</var>, then <span>reject the finished promise</span> for
+       <var>apiMethodTracker</var> with a new <span>"<code>AbortError</code>"</span>
+       <code>DOMException</code> created in <var>navigation</var>'s <span
+       data-x="concept-relevant-realm">relevant realm</span>.</p></li>
+      </ol>
 
       <div class="note">
        <p>When <var>result</var> is "<code data-x="">canceled-by-beforeunload</code>" or "<code
        data-x="">initiator-disallowed</code>", the <code data-x="event-navigate">navigate</code>
-       event was never fired, <span data-x="abort the ongoing navigation">aborting the ongoing
+       event was never fired, so <span data-x="abort the ongoing navigation">aborting the ongoing
        navigation</span> would not be correct; it would result in a <code
        data-x="event-navigateerror">navigateerror</code> event without a preceding <code
        data-x="event-navigate">navigate</code> event.</p>
 
-       <p>In the "<code data-x="">canceled-by-navigate</code>" case, either the <code
-       data-x="event-navigate">navigate</code> event was fired and the <span>inner <code
-       data-x="event-navigate">navigate</code> event firing algorithm</span> took care of <span
-       data-x="abort the ongoing navigation">aborting the ongoing navigation</span>, or the
-       traversal was aborted before firing because the destination entry was disposed, in which case
-       <span data-x="checking if a traversal destination was disposed">checking if the traversal
-       destination was disposed</span> took care of rejecting <var>apiMethodTracker</var>.</p>
+       <p>In the "<code data-x="">canceled-by-navigate</code>" case, if cancellation or disposal
+       occurred on <var>navigation</var> itself, the <span>inner <code
+       data-x="event-navigate">navigate</code> event firing algorithm</span> or <span
+       data-x="checking if a traversal destination was disposed">checking if the traversal
+       destination was disposed</span> will already have handled <var>apiMethodTracker</var>. If
+       instead the traversal was canceled or disposed in another navigable (such as the top-level
+       traversable), the queued task above rejects <var>apiMethodTracker</var>.</p>
       </div>
      </li>
     </ol>
@@ -113284,8 +113299,7 @@ location.href = '#foo';</code></pre>
 
      <li>
       <p><span>Queue a global task</span> on the <span>navigation and traversal task source</span>
-      of <var>navigable</var>'s <span data-x="nav-window">active window</span> to run the
-      steps:</p>
+      of <var>navigable</var>'s <span data-x="nav-window">active window</span> to run the steps:</p>
 
       <p class="note">This set of steps are split into two parts to allow synchronous navigations to
       be processed before documents unload. State is stored in
@@ -113348,13 +113362,13 @@ location.href = '#foo';</code></pre>
          data-x="document-state-reload-pending">reload pending</span> is true.</p></dd>
 
          <dt>"<code data-x="dom-NavigationType-traverse">traverse</code>"</dt>
-         <dd><p><span>Assert</span>: <var>targetEntry</var>'s
-         <span data-x="she-document-state">document state</span>'s <span
+         <dd><p><span>Assert</span>: <var>targetEntry</var>'s <span
+         data-x="she-document-state">document state</span>'s <span
          data-x="document-state-ever-populated">ever populated</span> is true.</p></dd>
 
          <dt>"<code data-x="dom-NavigationType-replace">replace</code>"</dt>
-         <dd><p><span>Assert</span>: <var>targetEntry</var>'s <span data-x="she-step">step</span>
-         is <var>displayedEntry</var>'s <span data-x="she-step">step</span> and
+         <dd><p><span>Assert</span>: <var>targetEntry</var>'s <span data-x="she-step">step</span> is
+         <var>displayedEntry</var>'s <span data-x="she-step">step</span> and
          <var>targetEntry</var>'s <span data-x="she-document-state">document state</span>'s <span
          data-x="document-state-ever-populated">ever populated</span> is false.</p></dd>
 
@@ -113389,9 +113403,8 @@ location.href = '#foo';</code></pre>
         <p>then:</p>
 
         <ol>
-         <li><p>Let <var>navigation</var> be <var>navigable</var>'s <span
-         data-x="nav-window">active window</span>'s <span
-         data-x="window-navigation-api">navigation API</span>.</p></li>
+         <li><p>Let <var>navigation</var> be <var>navigable</var>'s <span data-x="nav-window">active
+         window</span>'s <span data-x="window-navigation-api">navigation API</span>.</p></li>
 
          <li>
           <p>If the result of <span>checking if a traversal destination was disposed</span> given
@@ -113435,13 +113448,13 @@ location.href = '#foo';</code></pre>
           result of <span>snapshotting source snapshot params</span> given <var>navigable</var>'s
           <span data-x="nav-document">active document</span>.</p>
 
-          <p class="note">In this case there is no clear source of the traversal/reload. We treat this
-          situation as if <var>navigable</var> navigated itself, but note that some properties of
-          <var>targetEntry</var>'s original initiator are preserved in <var>targetEntry</var>'s <span
-          data-x="she-document-state">document state</span>, such as the <span
+          <p class="note">In this case there is no clear source of the traversal/reload. We treat
+          this situation as if <var>navigable</var> navigated itself, but note that some properties
+          of <var>targetEntry</var>'s original initiator are preserved in <var>targetEntry</var>'s
+          <span data-x="she-document-state">document state</span>, such as the <span
           data-x="document-state-initiator-origin">initiator origin</span> and <span
-          data-x="document-state-request-referrer">referrer</span>, which will appropriately influence
-          the navigation.</p>
+          data-x="document-state-request-referrer">referrer</span>, which will appropriately
+          influence the navigation.</p>
          </li>
 
          <li><p>Set <var>targetEntry</var>'s <span data-x="she-document-state">document
@@ -113455,8 +113468,8 @@ location.href = '#foo';</code></pre>
          <li><p><span>In parallel</span>, <span>attempt to populate the history entry's
          document</span> for <var>targetEntry</var>, given <var>navigable</var>,
          <var>navTimingType</var>, <var>potentiallyTargetSpecificSourceSnapshotParams</var>,
-         <var>targetSnapshotParams</var>, <var>userInvolvement</var>, with
-         <i data-x="attempt-to-populate-allow-post">allowPOST</i> set to <var>allowPOST</var> and <span
+         <var>targetSnapshotParams</var>, <var>userInvolvement</var>, with <i
+         data-x="attempt-to-populate-allow-post">allowPOST</i> set to <var>allowPOST</var> and <span
          data-x="attempt-to-populate-completion-steps"><i>completionSteps</i></span> set to
          <span>queue a global task</span> on the <span>navigation and traversal task source</span>
          given <var>navigable</var>'s <span data-x="nav-window">active window</span> to run
@@ -113485,11 +113498,12 @@ location.href = '#foo';</code></pre>
            different results in the cross-origin vs. same-origin cases was deemed too confusing.</p>
 
            <p>However, implementations could use this opportunity to clear any promise handlers for
-           the <code data-x="dom-NavigationTransition-finished">navigation.transition.finished</code>
-           promise, as they are guaranteed at this point to never run. And, they might wish to
-           <span>report a warning to the console</span> if any part of the navigation API initiated
-           these navigations, to make it clear to the web developer why their promises will never
-           settle and events will never fire.</p>
+           the <code
+           data-x="dom-NavigationTransition-finished">navigation.transition.finished</code> promise,
+           as they are guaranteed at this point to never run. And, they might wish to <span>report a
+           warning to the console</span> if any part of the navigation API initiated these
+           navigations, to make it clear to the web developer why their promises will never settle
+           and events will never fire.</p>
           </div>
          </li>
 
@@ -113501,8 +113515,8 @@ location.href = '#foo';</code></pre>
           <span>StructuredSerializeForStorage</span>(null).</p>
 
           <p class="note">This clears history state when the origin changed vs a previous load of
-          <var>targetEntry</var> without a redirect occurring. This can happen due to a change in CSP
-          sandbox headers.</p>
+          <var>targetEntry</var> without a redirect occurring. This can happen due to a change in
+          CSP sandbox headers.</p>
          </li>
 
          <li>
