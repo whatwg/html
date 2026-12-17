@@ -67890,59 +67890,90 @@ interface <dfn interface>HTMLMenuBarElement</dfn> : <span>HTMLElement</span> {
   <p class="XXX">TODO (dbaron): Set <span>contains invalid menu content</span> to true
   sometimes!</p>
 
+  <p>Each <code>menubar</code> or <code>menulist</code> element has a <dfn>last mouseup
+  menuitem</dfn>, which is a <code>menuitem</code>, <code>menuitemcheckbox</code>, or
+  <code>menuitemradio</code> element, or null, initially null. Each <code>menubar</code> or
+  <code>menulist</code> element also has a <dfn>processing drag click</dfn> boolean, initially
+  false.</p>
+
+  <div algorithm>
   <p>Depending on user agent decisions about matching platform behavior, <code>menuitem</code>,
   <code>menuitemcheckbox</code>, or <code>menuitemradio</code> elements may activate on <code
   data-x="event-mouseup">mouseup</code> even when the <code
   data-x="event-mousedown">mousedown</code> (and thus the <code data-x="event-click">click</code>)
-  event did not got to the element (for example, because a drag gesture that begins on one menu item
-  and ends on another activates the menu item).  If a user agent has this behavior, then the
-  <code>menubar</code> element must also implement <span>activation behavior</span> (given a <code
-  data-x="event-click">click</code> event) that will <span>fire click on a menuitem if
-  needed</span> given that event and the <code>menubar</code> element.</p>
+  event did not go to the element (for example, because a drag gesture that begins on one menu item
+  and ends on another activates the menu item). If a user agent has this behavior, then when a
+  <code>MouseEvent</code> <var>event</var> whose <span data-x="concept-event-type">type</span> is
+  <code data-x="event-mousedown">mousedown</code>, <code data-x="event-mouseup">mouseup</code>, or
+  <code data-x="event-click">click</code> is dispatched through a <code>menubar</code> element
+  <var>menuContainer</var>, after invoking event listeners and before <var>event</var>'s <span
+  data-x="concept-event-path">path</span> is cleared, the user agent must <span>handle menu drag
+  click</span> given <var>event</var> and <var>menuContainer</var>.</p>
+  </div>
 
   <div algorithm>
-  <p>To <dfn>fire click on a menuitem if needed</dfn> given <var>event</var> and
-  <var>menuContainer</var>, run these steps:</p>
+  <p>To <dfn>handle menu drag click</dfn> given a <code>MouseEvent</code> <var>event</var> and a
+  <code>menubar</code> or <code>menulist</code> element <var>menuContainer</var>, run these
+  steps:</p>
 
   <ol>
-   <li><p>Let <var>mouseupItem</var> be the result of <span>find the containing
-   <code>menuitem</code> for an event</span> for the most recent <code
-   data-x="event-mouseup">mouseup</code> event dispatched to <var>menuContainer</var>.</p></li>
+   <li><p>If <var>event</var>'s <span>canceled flag</span> is set, then return.</p></li>
 
-   <li><p>Let <var>clickItem</var> be the result of <span>find the containing
-   <code>menuitem</code> for an event</span> for <var>event</var>.</p></li>
+   <li><p>If <var>event</var>'s <span data-x="concept-event-type">type</span> is <code
+   data-x="event-mousedown">mousedown</code>, then set <var>menuContainer</var>'s <span>last mouseup
+   menuitem</span> to null, and return.</p></li>
 
-   <li><p>If <var>mouseupItem</var> is null, or if <var>mouseupItem</var> equals
-   <var>clickItem</var>, then return.</p></li>
+   <li><p>If <var>event</var>'s <span data-x="concept-event-type">type</span> is <code
+   data-x="event-mouseup">mouseup</code>, then set <var>menuContainer</var>'s <span>last mouseup
+   menuitem</span> to the result of <span>find the containing <code>menuitem</code> for an
+   event</span> given <var>event</var> and <var>menuContainer</var>, and return.</p></li>
+
+   <li><p>If <var>event</var>'s <span data-x="concept-event-type">type</span> is not <code
+   data-x="event-click">click</code>, then return.</p></li>
+
+   <li><p>Let <var>mouseupItem</var> be <var>menuContainer</var>'s <span>last mouseup
+   menuitem</span>.</p></li>
+
+   <li><p>Set <var>menuContainer</var>'s <span>last mouseup menuitem</span> to null.</p></li>
+
+   <li><p>If <var>menuContainer</var>'s <span>processing drag click</span> is true, or
+   <var>mouseupItem</var> is null, then return.</p></li>
+
+   <li><p>Let <var>clickItem</var> be the result of <span>find the containing <code>menuitem</code>
+   for an event</span> given <var>event</var> and <var>menuContainer</var>.</p></li>
+
+   <li><p>If <var>mouseupItem</var> is <var>clickItem</var>, then return.</p></li>
+
+   <li><p>Set <var>menuContainer</var>'s <span>processing drag click</span> to true.</p></li>
 
    <li><p><span>Fire a <code data-x="event-click">click</code> event</span> at
    <var>mouseupItem</var>.</p></li>
 
+   <li><p>Set <var>menuContainer</var>'s <span>processing drag click</span> to false.</p></li>
   </ol>
+  </div>
 
-  <p>To <dfn>find the containing <code>menuitem</code> for an event</dfn> given <var>event</var>
-  and <var>menuContainer</var>, run these steps:</p>
+  <div algorithm>
+  <p>To <dfn>find the containing <code>menuitem</code> for an event</dfn> given an
+  <code>Event</code> <var>event</var> and an element <var>menuContainer</var>, run these steps:</p>
 
   <ol>
-   <li><p><span>Assert</span>: <var>event</var>'s <span data-x="concept-event-path">path</span>
-   contains exactly one item whose <span data-x="concept-event-path-invocation-target">invocation
-   target</span> is <var>menuContainer</var>.</p></li>
-
    <li>
-    <p>For each <var>item</var> in <var>event</var>'s <span
+    <p>For each <var>struct</var> of <var>event</var>'s <span
     data-x="concept-event-path">path</span>:</p>
 
     <ol>
-     <li><p>Let <var>target</var> be <var>item</var>'s <span
+     <li><p>Let <var>target</var> be <var>struct</var>'s <span
      data-x="concept-event-path-invocation-target">invocation target</span>.</p></li>
 
      <li><p>If <var>target</var> is a <code>menuitem</code>, <code>menuitemcheckbox</code>, or
-     <code>menuitemradio</code> element, return <var>target</var>.</p></li>
+     <code>menuitemradio</code> element, then return <var>target</var>.</p></li>
 
-     <li><p>If <var>target</var> is <var>menuContainer</var>, return null.</p></li>
+     <li><p>If <var>target</var> is <var>menuContainer</var>, then return null.</p></li>
     </ol>
    </li>
 
+   <li><p>Return null.</p></li>
   </ol>
   </div>
 
@@ -68050,16 +68081,21 @@ interface <dfn interface>HTMLMenuListElement</dfn> : <span>HTMLElement</span> {
   <p>Each <code>menulist</code> element has a <span>contains invalid menu content</span> boolean
   (defined under the <code>menubar</code> element).</p>
 
+  <div algorithm>
   <p>Depending on user agent decisions about matching platform behavior, <code>menuitem</code>,
   <code>menuitemcheckbox</code>, or <code>menuitemradio</code> elements may activate on <code
   data-x="event-mouseup">mouseup</code> even when the <code
   data-x="event-mousedown">mousedown</code> (and thus the <code data-x="event-click">click</code>)
-  event did not got to the element (for example, because a drag gesture that begins on one menu item
-  and ends on another activates the menu item).  If a user agent has this behavior, then
-  <code>menulist</code> elements whose parent is not a <code>submenu</code> element must also
-  implement <span>activation behavior</span> (given a <code data-x="event-click">click</code> event)
-  that will <span>fire click on a menuitem if needed</span> given that event and the
-  <code>menulist</code> element.</p>
+  event did not go to the element (for example, because a drag gesture that begins on one menu item
+  and ends on another activates the menu item). If a user agent has this behavior, then when a
+  <code>MouseEvent</code> <var>event</var> whose <span data-x="concept-event-type">type</span> is
+  <code data-x="event-mousedown">mousedown</code>, <code data-x="event-mouseup">mouseup</code>, or
+  <code data-x="event-click">click</code> is dispatched through a <code>menulist</code> element
+  <var>menuContainer</var> whose parent is not a <code>submenu</code> element, after invoking event
+  listeners and before <var>event</var>'s <span data-x="concept-event-path">path</span> is cleared,
+  the user agent must <span>handle menu drag click</span> given <var>event</var> and
+  <var>menuContainer</var>.</p>
+  </div>
 
 
   <h4>The <dfn element><code>submenu</code></dfn> element</h4>
