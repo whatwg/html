@@ -95508,7 +95508,8 @@ dictionary <dfn dictionary>InterestEventInit</dfn> : <span>EventInit</span> {
 
   <div algorithm>
   <p>To <dfn>handle interest change</dfn> for an element <var>element</var>, a boolean
-  <var>show</var>, and a boolean <var>viaFocus</var>:</p>
+  <var>show</var>, a boolean <var>viaFocus</var>, and an optional boolean
+  <var>viaInterestButton</var> (default false):</p>
 
   <ol>
    <li><p>If <var>element</var> is not <span>connected</span>, or <var>element</var>'s <span>node
@@ -95577,9 +95578,46 @@ dictionary <dfn dictionary>InterestEventInit</dfn> : <span>EventInit</span> {
 
          <li><p>If <var>suppressFocusInterest</var> is true, then continue.</p></li>
 
-         <li><p>If <var>candidate</var>'s <span>active interest target</span> is not null or
-         <var>candidate</var>'s <span>pending gain interest handle</span> is not null, then
-         continue.</p></li>
+         <li><p>Let <var>activeTarget</var> be <var>candidate</var>'s <span>active interest
+         target</span>.</p></li>
+
+         <li><p>Let <var>isCandidateInterestButton</var> be true if <var>viaInterestButton</var> is
+         true and <var>candidate</var> is <var>element</var>; otherwise false.</p></li>
+
+         <li>
+          <p>If all of the following are true:</p>
+
+          <ul>
+           <li><p><var>viaFocus</var> is false;</p></li>
+
+           <li><p><var>candidate</var>'s <span>'::interest-button'</span> pseudo-element generates
+           a <span>CSS box</span>;</p></li>
+
+           <li><p><var>activeTarget</var> is an <span data-x="HTML elements">HTML
+           element</span>;</p></li>
+
+           <li><p><var>activeTarget</var>'s <span>popover visibility state</span> is <span
+           data-x="popover-showing-state">showing</span>;</p></li>
+
+           <li><p><var>activeTarget</var>'s <span>popover shown via interest</span> is
+           true;</p></li>
+
+           <li><p><var>activeTarget</var>'s <span>implicit anchor element</span> is
+           <var>candidate</var> or <var>candidate</var>'s <span>'::interest-button'</span>
+           pseudo-element; and</p></li>
+
+           <li><p><var>isCandidateInterestButton</var> is true, or <var>element</var> is not a
+           <span>flat tree</span> <span>inclusive descendant</span> of
+           <var>activeTarget</var>,</p></li>
+          </ul>
+
+          <p>then set <var>activeTarget</var>'s <span>implicit anchor element</span> to
+          <var>candidate</var>'s <span>'::interest-button'</span> pseudo-element if
+          <var>isCandidateInterestButton</var> is true; otherwise <var>candidate</var>.</p>
+         </li>
+
+         <li><p>If <var>activeTarget</var> is not null or <var>candidate</var>'s <span>pending gain
+         interest handle</span> is not null, then continue.</p></li>
         </ol>
        </li>
 
@@ -95625,7 +95663,12 @@ dictionary <dfn dictionary>InterestEventInit</dfn> : <span>EventInit</span> {
          <li><p>If the <span>interest ready check</span> for <var>candidate</var> and
          <var>target</var> returns false, then abort these steps.</p></li>
 
-         <li><p><span>Gain interest</span> in <var>candidate</var> given <var>target</var>.</p></li>
+         <li><p>Let <var>anchorToInterestButton</var> be true if <var>viaFocus</var> is false and
+         the user <span data-x="concept-selector-hover">designates</span> <var>candidate</var>'s
+         <span>'::interest-button'</span> pseudo-element; otherwise false.</p></li>
+
+         <li><p><span>Gain interest</span> in <var>candidate</var> given <var>target</var>, false,
+         and <var>anchorToInterestButton</var>.</p></li>
         </ol>
        </li>
 
@@ -95650,9 +95693,11 @@ dictionary <dfn dictionary>InterestEventInit</dfn> : <span>EventInit</span> {
       <p>Otherwise:</p>
 
       <ol>
-       <li><p>If <var>viaFocus</var> is false and <var>candidate</var> has a <span>flat tree</span>
-       <span>inclusive descendant</span> that the user <span
-       data-x="concept-selector-hover">designates</span>, then continue.</p></li>
+       <li><p>If <var>viaFocus</var> is false and either <var>candidate</var> has a <span>flat
+       tree</span> <span>inclusive descendant</span> that the user <span
+       data-x="concept-selector-hover">designates</span> or the user <span
+       data-x="concept-selector-hover">designates</span> <var>candidate</var>'s
+       <span>'::interest-button'</span> pseudo-element, then continue.</p></li>
 
        <li>
         <p>If <var>candidate</var> is an <span data-x="HTML elements">HTML element</span>:</p>
@@ -95661,9 +95706,20 @@ dictionary <dfn dictionary>InterestEventInit</dfn> : <span>EventInit</span> {
          <li><p>Set <var>candidate</var>'s <span>pending gain interest handle</span> to
          null.</p></li>
 
-         <li><p>If <var>candidate</var>'s <span>active interest target</span> is not null and
-         <var>candidate</var>'s <span>explicit interest</span> is false, then <span>schedule losing
-         interest</span> for <var>candidate</var>.</p></li>
+         <li>
+          <p>If all of the following are true:</p>
+
+          <ul>
+           <li><p><var>candidate</var>'s <span>active interest target</span> is not null;</p></li>
+
+           <li><p><var>candidate</var>'s <span>explicit interest</span> is false; and</p></li>
+
+           <li><p><var>viaFocus</var> is true, or <var>candidate</var> does not <span data-x="has
+           active focus interest">have active focus interest</span>,</p></li>
+          </ul>
+
+          <p>then <span>schedule losing interest</span> for <var>candidate</var>.</p>
+         </li>
         </ol>
        </li>
 
@@ -95672,6 +95728,12 @@ dictionary <dfn dictionary>InterestEventInit</dfn> : <span>EventInit</span> {
         interest sources</span>:</p>
 
         <ol>
+         <li><p>If <var>upstream</var>'s <span>explicit interest</span> is true, then
+         <span>continue</span>.</p></li>
+
+         <li><p>If <var>viaFocus</var> is false and <var>upstream</var> <span>has active focus
+         interest</span>, then <span>continue</span>.</p></li>
+
          <li><p><span>Schedule losing interest</span> for <var>upstream</var>.</p></li>
         </ol>
        </li>
@@ -95800,6 +95862,26 @@ dictionary <dfn dictionary>InterestEventInit</dfn> : <span>EventInit</span> {
   cycles are possible, it is defined iteratively to avoid infinite loops.</p>
 
   <div algorithm>
+  <p>An <span data-x="HTML elements">HTML element</span> <var>source</var> <dfn>has active focus
+  interest</dfn> if the following steps return true:</p>
+
+  <ol>
+   <li><p>Let <var>focused</var> be <var>source</var>'s <span>node document</span>'s <span>focused
+   area of the document</span>'s <span>DOM anchor</span>.</p></li>
+
+   <li><p>If <var>focused</var> is not an element, then return false.</p></li>
+
+   <li><p>If <var>focused</var> is a <span>flat tree</span> <span>inclusive descendant</span> of
+   <var>source</var>, then return true.</p></li>
+
+   <li><p>If <var>focused</var>'s <span>recursive active interest sources</span> <span data-x="list
+   contains">contains</span> <var>source</var>, then return true.</p></li>
+
+   <li><p>Return false.</p></li>
+  </ol>
+  </div>
+
+  <div algorithm>
   <p>The <dfn>interest ready check</dfn> for an <span data-x="HTML elements">HTML element</span>
   <var>source</var> and an element <var>target</var> returns true if all of the following are true,
   and false otherwise:</p>
@@ -95821,8 +95903,8 @@ dictionary <dfn dictionary>InterestEventInit</dfn> : <span>EventInit</span> {
 
   <div algorithm>
   <p>To <dfn>gain interest</dfn> in an <span data-x="HTML elements">HTML element</span>
-  <var>source</var> given an element <var>target</var> and an optional boolean
-  <var>explicit</var> (default false):</p>
+  <var>source</var> given an element <var>target</var>, an optional boolean <var>explicit</var>
+  (default false), and an optional boolean <var>viaInterestButton</var> (default false):</p>
 
   <ol>
    <li><p><span>Assert</span>: <var>source</var> is an <code>a</code>, <code>area</code>, or
@@ -95919,9 +96001,19 @@ dictionary <dfn dictionary>InterestEventInit</dfn> : <span>EventInit</span> {
      <li><p>Run <span>show popover</span> given <var>target</var>, false, and
      <var>source</var>.</p></li>
 
-     <li><p>If <var>target</var>'s <span>popover visibility state</span> is <span
-     data-x="popover-showing-state">showing</span>, then set <var>target</var>'s <span>popover
-     shown via interest</span> to true.</p></li>
+     <li>
+      <p>If <var>target</var>'s <span>popover visibility state</span> is <span
+      data-x="popover-showing-state">showing</span>:</p>
+
+      <ol>
+       <li><p>Set <var>target</var>'s <span>popover shown via interest</span> to true.</p></li>
+
+       <li><p>If <var>viaInterestButton</var> is true and <var>source</var>'s
+       <span>'::interest-button'</span> pseudo-element generates a <span>CSS box</span>, then
+       set <var>target</var>'s <span>implicit anchor element</span> to <var>source</var>'s
+       <span>'::interest-button'</span> pseudo-element.</p></li>
+      </ol>
+     </li>
     </ol>
    </li>
   </ol>
@@ -96007,16 +96099,20 @@ dictionary <dfn dictionary>InterestEventInit</dfn> : <span>EventInit</span> {
 
   <div algorithm>
   <p>When the user <span data-x="concept-selector-hover">designates</span> an element
-  <var>element</var> with a pointing device, other than through touch input, the user agent must
+  <var>element</var> or its <span>'::interest-button'</span> pseudo-element with a pointing device,
+  other than through touch input, let <var>viaInterestButton</var> be true if the user designated
+  the <span>'::interest-button'</span> pseudo-element; otherwise false. The user agent must
   <span>queue a task</span> on the <span>user interaction task source</span> to <span>handle
-  interest change</span> for <var>element</var>, true, and false.</p>
+  interest change</span> for <var>element</var>, true, false, and
+  <var>viaInterestButton</var>.</p>
   </div>
 
   <div algorithm>
   <p>When the user no longer <span data-x="concept-selector-hover">designates</span> an element
-  <var>element</var> with a pointing device, other than through touch input, the user agent must
-  <span>queue a task</span> on the <span>user interaction task source</span> to <span>handle
-  interest change</span> for <var>element</var>, false, and false.</p>
+  <var>element</var> or its <span>'::interest-button'</span> pseudo-element with a pointing device,
+  other than through touch input, the user agent must <span>queue a task</span> on the <span>user
+  interaction task source</span> to <span>handle interest change</span> for <var>element</var>,
+  false, and false.</p>
   </div>
 
   <p>The tasks queued on the <span>user interaction task source</span> above must be queued after
@@ -96110,8 +96206,8 @@ dictionary <dfn dictionary>InterestEventInit</dfn> : <span>EventInit</span> {
    <li><p>If <var>target</var> is null, then abort these steps.</p></li>
 
    <li><p>If the <span>interest ready check</span> for <var>element</var> and <var>target</var>
-   returns true, then <span>gain interest</span> in <var>element</var> given <var>target</var> and
-   true.</p></li>
+   returns true, then <span>gain interest</span> in <var>element</var> given <var>target</var>,
+   true, and true.</p></li>
   </ol>
   </div>
 
@@ -159896,24 +159992,20 @@ select {
   <pre><code class="css">@namespace "http://www.w3.org/1999/xhtml";
 
 [interestfor]::interest-button {
+  appearance: auto;
   display: inline-block;
-  vertical-align: middle;
-  color: inherit;
-  background-color: transparent;
   box-sizing: border-box;
-  min-inline-size: 24px;
-  min-block-size: max(24px, 1lh);
   align-content: center;
   text-align: center;
+  line-height: initial;
+  text-transform: initial;
+  text-indent: initial;
   user-select: none;
   cursor: help;
-}
-[interestfor]::interest-button:hover {
-  background-color: color-mix(currentColor 10%, transparent);
-}
-[interestfor]::interest-button:active {
-  background-color: color-mix(currentColor 20%, transparent);
 }</code></pre>
+
+  <p>The <span>'::interest-button'</span> pseudo-element, when it generates a <span>CSS box</span>,
+  is <span>expected</span> to depict a button and to use <span>button layout</span>.</p>
 
 
   <h4>Editing hosts</h4>
