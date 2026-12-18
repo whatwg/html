@@ -148307,12 +148307,11 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
   specification; many are included to handle legacy content. They still form part of the algorithm
   that implementations are required to implement to claim conformance.</p>
 
-  <p class="note">The algorithm described below places no limit on the depth of the DOM tree
-  generated, or on the length of tag names, attribute names, attribute values, <code>Text</code>
-  nodes, etc. While implementers are encouraged to <a
-  href="https://infra.spec.whatwg.org/#algorithm-limits">avoid arbitrary limits</a>, it is
-  recognized that practical concerns will likely force user agents to impose nesting depth
-  constraints.</p>
+  <p class="note">Other than the limit on the nesting depth of elements enforced when <span
+  data-x="limit the nesting depth">limiting the nesting depth</span> of an insertion location, the
+  algorithm described below places no limit on the length of tag names, attribute names, attribute
+  values, <code>Text</code> nodes, etc. Implementers are encouraged to <a
+  href="https://infra.spec.whatwg.org/#algorithm-limits">avoid arbitrary limits</a>.</p>
 
 
   <h5>Creating and inserting nodes</h5>
@@ -148681,6 +148680,38 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
   </ol>
   </div>
 
+  <div algorithm>
+  <p>To <dfn>limit the nesting depth</dfn> of an <span>insertion location</span>
+  (<var>targetParent</var>, <var>referenceChild</var>):</p>
+
+  <ol>
+   <li><p>If the <span>stack of open elements</span> has 512 or fewer elements, then return
+   (<var>targetParent</var>, <var>referenceChild</var>).</p></li>
+
+   <li><p>Let <var>deepestParent</var> be the 512th element of the <span>stack of open
+   elements</span>, counting from its topmost node (the <code>html</code> element).</p></li>
+
+   <li><p>If <var>targetParent</var> is not in the <span>stack of open elements</span>, or
+   <var>targetParent</var> is <var>deepestParent</var> or is above <var>deepestParent</var> in the
+   <span>stack of open elements</span>, then return (<var>targetParent</var>,
+   <var>referenceChild</var>).</p></li>
+
+   <li><p><span>Parse error</span>.</p></li>
+
+   <li><p>Return (<var>deepestParent</var>, null).</p></li>
+  </ol>
+
+  <p class="note">This bounds the depth of the element tree built by the parser: an element is
+  never inserted as a child of an element that already has 512 ancestors, so elements nest at most
+  513 levels deep, counting the <code>html</code> element. An element that would have been deeper
+  is instead inserted as a sibling of the element that would have been its parent, rather than
+  being dropped. It is still pushed onto the <span>stack of open elements</span>, which this
+  algorithm does not bound, so a later end tag still closes the element it was written for. Text
+  and comments are not subject to the limit. The limit exists for compatibility with existing
+  content, in particular HTML email, which can nest elements hundreds of levels deep, and matches
+  what implementations have shipped for many years.</p>
+  </div>
+
   <hr>
 
   <div algorithm>
@@ -148689,8 +148720,12 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
   <var>alreadySanitized</var> (a boolean) with default false:</p>
 
   <ol>
+   <li><p>Let <var>location</var> be <var>overrideLocation</var> if <var>overrideLocation</var> is
+   non-null; otherwise the <span>appropriate place for inserting a node</span>.</p></li>
+
    <li><p>Let (<var>targetParent</var>, <var>referenceChild</var>) be the <span>adjusted insertion
-   location</span> given <var>overrideLocation</var>.</p></li>
+   location</span> given the result of <span data-x="limit the nesting depth">limiting the nesting
+   depth</span> of <var>location</var>.</p></li>
 
    <li>
     <p>If any of the following are true:</p>
@@ -151430,7 +151465,8 @@ document.body.appendChild(text);
      </li>
 
      <li><p>Let (<var>initialTarget</var>, <var>initialRefNode</var>) be the <span>adjusted
-     insertion location</span> given the <span>appropriate place for inserting a node</span> given
+     insertion location</span> given the result of <span data-x="limit the nesting depth">limiting
+     the nesting depth</span> of the <span>appropriate place for inserting a node</span> given
      <var>commonAncestor</var>.</p></li>
 
      <li><p>If the parser's <span>fragment parser abort requested</span> is true, or if
@@ -151504,8 +151540,10 @@ document.body.appendChild(text);
         <dl class="switch">
          <dt>"<span data-x="sanitizer-action-keep">Keep</span>"</dt>
          <dd><p>If <var>lastNode</var> is non-null, then <span
-         data-x="concept-node-append">append</span> <var>lastNode</var> to <var>node</var>. Set
-         <var>lastNode</var> to <var>node</var>.</p></dd>
+         data-x="concept-node-append">append</span> <var>lastNode</var> to the <span
+         data-x="insertion-location-target-parent">target parent</span> of the result of <span
+         data-x="limit the nesting depth">limiting the nesting depth</span> of (<var>node</var>,
+         null). Set <var>lastNode</var> to <var>node</var>.</p></dd>
 
          <dt>"<span data-x="sanitizer-action-remove">Remove</span>"</dt>
          <dd><p>If <var>lastNode</var> is non-null and <var>lastNode</var>'s <span>parent</span> is
@@ -151521,7 +151559,8 @@ document.body.appendChild(text);
       </ol>
      </li>
 
-     <li><p>Let <var>insertionLocation</var> be the <span>appropriate place for inserting a
+     <li><p>Let <var>insertionLocation</var> be the result of <span data-x="limit the nesting
+     depth">limiting the nesting depth</span> of the <span>appropriate place for inserting a
      node</span> given <var>commonAncestor</var>.</p></li>
 
      <li><p>Let (<var>target</var>, <var>refNode</var>) be the <span>adjusted insertion
