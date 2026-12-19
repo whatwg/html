@@ -4679,6 +4679,7 @@ a.setAttribute('href', 'https://example.com/'); // change the content attribute 
      <li>The <dfn data-x-href="https://w3c.github.io/webappsec-csp/#should-block-navigation-response">Should navigation response to navigation request of type in target be blocked by Content Security Policy?</dfn> algorithm</li>
      <li>The <dfn data-x-href="https://w3c.github.io/webappsec-csp/#report-uri"><code data-x="">report-uri</code> directive</dfn></li>
      <li>The <dfn data-x="csp-EnsureCSPDoesNotBlockStringCompilation" data-x-href="https://w3c.github.io/webappsec-csp/#can-compile-strings">EnsureCSPDoesNotBlockStringCompilation</dfn> abstract operation</li>
+     <li>The <dfn data-x="csp-EnsureCSPDoesNotBlockWasmByteCompilation" data-x-href="https://w3c.github.io/webappsec-csp/#can-compile-wasm-bytes">EnsureCSPDoesNotBlockWasmByteCompilation</dfn> abstract operation</li>
      <li>The <dfn data-x-href="https://w3c.github.io/webappsec-csp/#allow-base-for-document">Is base allowed for Document?</dfn> algorithm</li>
      <li>The <dfn data-x-href="https://w3c.github.io/webappsec-csp/#frame-ancestors"><code data-x="">frame-ancestors</code> directive</dfn></li>
      <li>The <dfn data-x-href="https://w3c.github.io/webappsec-csp/#sandbox"><code data-x="">sandbox</code> directive</dfn></li>
@@ -5042,6 +5043,7 @@ a.setAttribute('href', 'https://example.com/'); // change the content attribute 
     <ul class="brief">
      <li><dfn data-x-href="https://webassembly.github.io/esm-integration/js-api/index.html#webassembly-module-record">WebAssembly Module Record</dfn></li>
      <li><dfn data-x-href="https://webassembly.github.io/esm-integration/js-api/index.html#parse-a-webassembly-module">parse a WebAssembly module</dfn></li>
+     <li>The <dfn data-x="wasm-HostEnsureCanCompileWasmBytes" data-x-href="https://webassembly.github.io/esm-integration/js-api/index.html#abstract-opdef-hostensurecancompilewasmbytes">HostEnsureCanCompileWasmBytes</dfn> abstract operation</li>
     </ul>
    </dd>
 
@@ -121354,6 +121356,23 @@ document.querySelector("button").addEventListener("click", bound);
   </ol>
   </div>
 
+  <p>A <dfn>module source host data</dfn> is a <span>struct</span> used as the [[HostDefined]]
+  field of the [[ModuleSourceRecord]] of a <code>WebAssembly.Module</code> created by
+  <span>creating a WebAssembly module script</span>. It is not specific to a <span>realm</span> and
+  is preserved when the <code>WebAssembly.Module</code> is serialized. It has the following
+  <span data-x="struct item">items</span>:</p>
+
+  <dl>
+   <dt>A <dfn for="module source host data"
+   data-x="concept-module-source-host-data-base-url">base URL</dfn></dt>
+   <dd><p>A <span>URL</span>, the final response URL from which the module was fetched.</p></dd>
+
+   <dt>A <dfn for="module source host data"
+   data-x="concept-module-source-host-data-fetch-origin">fetch origin</dfn></dt>
+   <dd><p>The <span data-x="concept-settings-object-origin">origin</span> of the <span>environment
+   settings object</span> that fetched the module.</p></dd>
+  </dl>
+
   <div algorithm>
   <p>To <dfn data-x="creating a WebAssembly module script">create a WebAssembly module script</dfn>,
   given <var>bodyBytes</var> (a <span>byte sequence</span>), <var>settings</var> (an
@@ -121385,14 +121404,21 @@ document.querySelector("button").addEventListener("click", bound);
    <li><p>Set <var>script</var>'s <span data-x="concept-script-parse-error">parse error</span> and
    <span data-x="concept-script-error-to-rethrow">error to rethrow</span> to null.</p></li>
 
+   <li><p>Let <var>sourceHostData</var> be a new <span>module source host data</span> whose <span
+   data-x="concept-module-source-host-data-base-url">base URL</span> is <var>baseURL</var> and
+   <span data-x="concept-module-source-host-data-fetch-origin">fetch origin</span> is
+   <var>settings</var>'s <span data-x="concept-settings-object-origin">origin</span>.</p></li>
+
    <li>
     <p>Let <var>result</var> be the result of <span data-x="parse a WebAssembly module">parsing a
     WebAssembly module</span> given <var>bodyBytes</var>,
-    <var>settings</var>'s <span data-x="environment settings object's realm">realm</span>, and
-    <var>script</var>.</p>
+    <var>settings</var>'s <span data-x="environment settings object's realm">realm</span>,
+    <var>script</var>, and <var>sourceHostData</var>.</p>
 
-    <p class="note">Passing <var>script</var> as the last parameter here ensures
-    <var>result</var>.[[HostDefined]] will be <var>script</var>.</p>
+    <p class="note">Passing <var>script</var> ensures <var>result</var>.[[HostDefined]] will be
+    <var>script</var>, and passing <var>sourceHostData</var> sets
+    <var>result</var>.[[ModuleSource]].[[ModuleSourceRecord]].[[HostDefined]] so that instantiating
+    the module in another same-origin realm can check its URL against Content Security Policy.</p>
    </li>
 
    <li>
@@ -123661,6 +123687,96 @@ dictionary <dfn dictionary>PromiseRejectionEventInit</dfn> : <span>EventInit</sp
    <var>compilationType</var>, <var>parameterArgs</var>, <var>bodyArg</var>).
    <ref>CSP</ref></p></li>
   </ol>
+  </div>
+
+  <div algorithm>
+  <h5><dfn
+  data-x="the-hostensurecancompilewasmbytes-implementation">HostEnsureCanCompileWasmBytes</dfn>(<var>realm</var>,
+  optional <var>moduleObject</var>)</h5>
+
+  <p><cite>WebAssembly JavaScript Interface: ESM Integration</cite> contains a host-defined <span
+  data-x="wasm-HostEnsureCanCompileWasmBytes">HostEnsureCanCompileWasmBytes</span> abstract
+  operation, which is called when WebAssembly bytes are compiled or when a
+  <code>WebAssembly.Module</code> is instantiated. User agents must use the following
+  implementation: <ref>WASMESM</ref></p>
+
+  <ol>
+   <li><p>Let <var>request</var> be null.</p></li>
+
+   <li>
+    <p>If <var>moduleObject</var> is given:</p>
+
+    <ol>
+     <li><p>Let <var>settingsObject</var> be <var>realm</var>'s <span
+     data-x="concept-realm-settings-object">settings object</span>.</p></li>
+
+     <li>
+      <p>If <var>moduleObject</var>.[[ModuleRecord]] is not null, and
+      <var>moduleObject</var>.[[ModuleRecord]].[[HostDefined]] is a <span>module script</span> whose
+      <span data-x="concept-script-settings-object">settings object</span> is
+      <var>settingsObject</var>:</p>
+
+      <ol>
+       <li><p>Let <var>script</var> be
+       <var>moduleObject</var>.[[ModuleRecord]].[[HostDefined]].</p></li>
+
+       <li><p>Set <var>request</var> to a new <span data-x="concept-request">request</span> whose
+       <span data-x="concept-request-url">URL</span> is <var>script</var>'s <span
+       data-x="concept-script-base-url">base URL</span>, <span
+       data-x="concept-request-destination">destination</span> is "<code data-x="">script</code>",
+       <span data-x="concept-request-client">client</span> is <var>settingsObject</var>, and <span
+       data-x="concept-request-policy-container">policy container</span> is
+       <var>settingsObject</var>'s <span data-x="concept-settings-object-policy-container">policy
+       container</span>.</p></li>
+
+       <li><p><span>Set up the module script request</span> given <var>request</var> and
+       <var>script</var>'s <span data-x="concept-script-script-fetch-options">fetch
+       options</span>.</p></li>
+      </ol>
+     </li>
+
+     <li>
+      <p>Otherwise:</p>
+
+      <ol>
+       <li><p>Let <var>sourceHostData</var> be
+       <var>moduleObject</var>.[[ModuleSourceRecord]].[[HostDefined]].</p></li>
+
+       <li>
+        <p>If <var>sourceHostData</var> is a <span>module source host data</span> and
+        <var>sourceHostData</var>'s <span
+        data-x="concept-module-source-host-data-fetch-origin">fetch origin</span> is <span>same
+        origin</span> with <var>settingsObject</var>'s <span
+        data-x="concept-settings-object-origin">origin</span>:</p>
+
+        <ol>
+         <li><p>Set <var>request</var> to a new <span data-x="concept-request">request</span> whose
+         <span data-x="concept-request-url">URL</span> is <var>sourceHostData</var>'s <span
+         data-x="concept-module-source-host-data-base-url">base URL</span>, <span
+         data-x="concept-request-destination">destination</span> is "<code data-x="">script</code>",
+         <span data-x="concept-request-client">client</span> is <var>settingsObject</var>, and <span
+         data-x="concept-request-policy-container">policy container</span> is
+         <var>settingsObject</var>'s <span data-x="concept-settings-object-policy-container">policy
+         container</span>.</p></li>
+
+         <li><p><span>Set up the module script request</span> given <var>request</var> and the
+         <span>default script fetch options</span>.</p></li>
+        </ol>
+       </li>
+      </ol>
+     </li>
+    </ol>
+   </li>
+
+   <li><p>Perform ? <span
+   data-x="csp-EnsureCSPDoesNotBlockWasmByteCompilation">EnsureCSPDoesNotBlockWasmByteCompilation</span>(<var>realm</var>,
+   <var>request</var>). <ref>CSP</ref></p></li>
+  </ol>
+
+  <p class="note">A module fetched by module loading can therefore be instantiated with a custom
+  import object in its loading realm (including when authorized by a cryptographic nonce or
+  integrity hash) or in a same-origin worker, worklet, or realm whose Content Security Policy
+  permits its URL, without requiring <code data-x="">'wasm-unsafe-eval'</code>.</p>
   </div>
 
   <div algorithm>
