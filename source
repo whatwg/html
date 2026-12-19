@@ -2672,6 +2672,8 @@ a.setAttribute('href', 'https://example.com/'); // change the content attribute 
          <dfn data-x="url serializer exclude scheme" data-x-href="https://url.spec.whatwg.org/#url-serializer-exclude-scheme">exclude scheme</dfn> and
          <dfn data-x="url serializer exclude fragment" data-x-href="https://url.spec.whatwg.org/#url-serializer-exclude-fragment">exclude fragment</dfn> arguments</li>
      <li><dfn data-x-href="https://url.spec.whatwg.org/#url-path-serializer">URL path serializer</dfn></li>
+     <li>The <dfn data-x-href="https://url.spec.whatwg.org/#concept-domain-to-ascii">domain parser</dfn></li>
+     <li>The <dfn data-x-href="https://url.spec.whatwg.org/#ends-in-a-number-checker">ends in a number checker</dfn></li>
      <li>The <dfn data-x-href="https://url.spec.whatwg.org/#concept-host-parser">host parser</dfn></li>
      <li>The <dfn data-x="host serializer" data-x-href="https://url.spec.whatwg.org/#concept-host-serializer">host serializer</dfn></li>
      <li><dfn data-x-href="https://url.spec.whatwg.org/#concept-host-equals">Host equals</dfn></li>
@@ -52781,13 +52783,14 @@ interface <dfn interface>HTMLInputElement</dfn> : <span>HTMLElement</span> {
   when the <span data-x="concept-fe-value">value</span> contains its ASCII representation.</p>
 
   <div algorithm>
-  <p>A <dfn id="valid-e-mail-address">valid email address</dfn> is a string for which <span
-  data-x="parse an email address">parsing an email address</span> does not return failure.</p>
+  <p>A <dfn id="valid-e-mail-address">valid email address</dfn> is a string for which
+  <span>parsing-and-serializing an email address</span> does not return failure.</p>
   </div>
 
   <div algorithm>
-  <p>To <dfn>parse an email address</dfn> given a <span>string</span> <var>input</var>, perform the
-  following steps. They return a <span>string</span> or failure.</p>
+  <p>To <dfn data-x="parsing-and-serializing an email address">parse-and-serialize an email
+  address</dfn> given a <span>string</span> <var>input</var>, run these steps. They return a
+  <span>string</span> or failure.</p>
 
   <ol>
    <li><p>If <var>input</var> is not a <span>scalar value string</span>, then return
@@ -52809,30 +52812,23 @@ interface <dfn interface>HTMLInputElement</dfn> : <span>HTMLElement</span> {
    U+002F (/), U+003D (=), U+003F (?), U+005E (^), U+005F (_), U+0060 (`), U+007B ({), U+007C (|),
    U+007D (}), or U+007E (~), then return failure.</p></li>
 
-   <li><p>Let <var>asciiDomain</var> be the result of running <a
-   href="https://www.unicode.org/reports/tr46/#ToASCII">Unicode ToASCII</a> on <var>domain</var>
-   with CheckHyphens, CheckBidi, CheckJoiners, UseSTD3ASCIIRules, and VerifyDnsLength set to true,
-   and Transitional_Processing and IgnoreInvalidPunycode set to false. <ref>UTS46</ref></p></li>
+   <li><p>Let <var>asciiDomain</var> be the result of running the <span>domain parser</span> with
+   <var>domain</var> and true.</p></li>
 
    <li><p>If <var>asciiDomain</var> is failure, then return failure.</p></li>
 
-   <li><p>Let <var>host</var> be the result of <span data-x="host parser">parsing</span>
-   <var>asciiDomain</var>.</p></li>
-
-   <li><p>If <var>host</var> is failure or is not a <span data-x="concept-domain">domain</span>,
+   <li><p>If <var>asciiDomain</var> <span data-x="ends in a number checker">ends in a number</span>,
    then return failure.</p></li>
 
    <li><p>If <var>domain</var> is not an <span>ASCII string</span>, then set <var>domain</var> to
-   the result of <span data-x="host serializer">serializing</span> <var>host</var>.</p></li>
+   <var>asciiDomain</var>.</p></li>
 
    <li><p>Return the concatenation of <var>local</var>, U+0040 (@), and <var>domain</var>.</p></li>
   </ol>
   </div>
 
-  <p class="note">Applying ToASCII before the <span>host parser</span> prevents percent-decoding
-  the input and enforces DNS length limits. Requiring a <span data-x="concept-domain">domain</span>
-  rules out IP addresses and domain names ending in a number. For compatibility, the case of an
-  all-ASCII domain is preserved.</p>
+  <p class="note">The <span>domain parser</span> in strict mode checks DNS length limits and
+  rejects percent escapes. For compatibility, the case of an all-ASCII domain is preserved.</p>
 
   <div algorithm w-nodev>
   <p>To <dfn>sanitize an email address</dfn> given a <span>string</span> <var>input</var>:</p>
@@ -52840,8 +52836,8 @@ interface <dfn interface>HTMLInputElement</dfn> : <span>HTMLElement</span> {
   <ol>
    <li><p><span>Strip leading and trailing ASCII whitespace</span> from <var>input</var>.</p></li>
 
-   <li><p>Let <var>address</var> be the result of <span data-x="parse an email address">parsing an
-   email address</span> given <var>input</var>.</p></li>
+   <li><p>Let <var>address</var> be the result of <span>parsing-and-serializing an email
+   address</span> given <var>input</var>.</p></li>
 
    <li><p>If <var>address</var> is failure, then return <var>input</var>.</p></li>
 
@@ -52854,10 +52850,11 @@ interface <dfn interface>HTMLInputElement</dfn> : <span>HTMLElement</span> {
   consecutive dots. Quoted strings and comments are not supported. <ref>RFC5322</ref>
   <ref>RFC6531</ref></p>
 
-  <p class="example">For example, entering <kbd>Zoë@bücher.example</kbd> sets the <code
-  data-x="dom-input-value">value</code> IDL attribute to <code
-  data-x="">Zoë@xn--bcher-kva.example</code>. This is the string checked against the <code
-  data-x="attr-input-pattern">pattern</code> attribute and used for form submission. With <code
+  <p class="example">For example, if the user enters <kbd>Zoë@bücher.example</kbd>, the user agent
+  can continue to show <samp>Zoë@bücher.example</samp> while submitting <code
+  data-x="">Zoë@xn--bcher-kva.example</code>. The latter is also the string returned by the <code
+  data-x="dom-input-value">value</code> IDL attribute and checked against the <code
+  data-x="attr-input-pattern">pattern</code> attribute. With <code
   data-x="attr-input-multiple">multiple</code>, each address is converted and checked separately,
   and the form submits a single comma-separated string.</p>
 
@@ -166395,9 +166392,6 @@ INSERT INTERFACES HERE
 
    <dt id="refsUTR36">[UTR36]</dt>
    <dd>(Non-normative) <cite><a href="https://www.unicode.org/reports/tr36/">UTR #36: Unicode Security Considerations</a></cite>, M. Davis, M. Suignard. Unicode Consortium.</dd>
-
-   <dt id="refsUTS46">[UTS46]</dt>
-   <dd><cite><a href="https://www.unicode.org/reports/tr46/">Unicode IDNA Compatibility Processing</a></cite>. Unicode Consortium.</dd>
 
    <dt id="refsWASM">[WASM]</dt>
    <dd><cite><a href="https://webassembly.github.io/spec/core/bikeshed/index.html">WebAssembly Core Specification</a></cite>, A. Rossberg. W3C.</dd>
