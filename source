@@ -12524,6 +12524,13 @@ partial interface <dfn id="document" data-lt="">Document</dfn> {
   parsing">stopped</span> or <span data-x="abort a parser">aborted</span>.</p>
   </div>
 
+  <p>A <code>Document</code> has <dfn>active streaming HTML parsers</dfn>, an <span
+  data-x="set">ordered set</span> of <span data-x="HTML parser">HTML parsers</span>, initially
+  empty.</p>
+
+  <p>A <code>Document</code> has a boolean <dfn data-x="concept-document-destroyed">destroyed</dfn>,
+  initially false.</p>
+
   <hr>
 
   <p>A <code>Document</code> has a <span>document load timing info</span> <dfn export
@@ -107378,6 +107385,25 @@ interface <dfn interface>NotRestoredReasons</dfn> {
 
    <li><p>Set <var>container</var>'s <span>content navigable</span> to null.</p></li>
 
+   <li>
+    <p><span data-x="list iterate">For each</span> <var>descendantNavigable</var> of
+    <var>navigable</var>'s <span data-x="nav-document">active document</span>'s <span>inclusive
+    descendant navigables</span>:</p>
+
+    <ol>
+     <li><p>Let <var>descendantDocument</var> be <var>descendantNavigable</var>'s <span
+     data-x="nav-document">active document</span>.</p></li>
+
+     <li><p>If <var>descendantDocument</var>'s <span>relevant agent</span> is <var>container</var>'s
+     <span>relevant agent</span>, then <span>mark a document as destroyed</span> given
+     <var>descendantDocument</var>.</p></li>
+    </ol>
+
+    <p class="note">This happens before any events fire during destruction (such as from
+    <span>inform the navigation API about child navigable destruction</span>), so that script run by
+    those events cannot keep streaming into a document that is being destroyed.</p>
+   </li>
+
    <li><p><span>Inform the navigation API about child navigable destruction</span> given
    <var>navigable</var>.</p></li>
 
@@ -116175,6 +116201,8 @@ new PaymentRequest(&hellip;); // Allowed to use
    queued on <var>document</var>'s <span>relevant agent</span>'s <span
    data-x="concept-agent-event-loop">event loop</span>.</p></li>
 
+   <li><p><span>Mark a document as destroyed</span> given <var>document</var>.</p></li>
+
    <li><p><span data-x="abort a document">Abort</span> <var>document</var>.</p></li>
 
    <li><p>Set <var>document</var>'s <i data-x="concept-document-salvageable">salvageable</i> state
@@ -116209,6 +116237,20 @@ new PaymentRequest(&hellip;); // Allowed to use
   <p class="note">Even after destruction, the <code>Document</code> object itself might still be
   accessible to script, in the case where we are <span data-x="destroy a child
   navigable">destroying a child navigable</span>.</p>
+
+  <div algorithm>
+  <p>To <dfn>mark a document as destroyed</dfn> given <var>document</var> (a
+  <code>Document</code>):</p>
+
+  <ol>
+   <li><p>Set <var>document</var>'s <span data-x="concept-document-destroyed">destroyed</span> to
+   true.</p></li>
+
+   <li><p><span data-x="list iterate">For each</span> <var>parser</var> of a <span data-x="list
+   clone">clone</span> of <var>document</var>'s <span>active streaming HTML parsers</span>: if
+   <var>parser</var>'s <span>document destroyed steps</span> are non-null, then run them.</p></li>
+  </ol>
+  </div>
 
   <div algorithm>
   <p>To <dfn>destroy a document and its descendants</dfn> given <var>document</var> (a
@@ -128915,6 +128957,13 @@ enum <dfn enum>DOMParserSupportedType</dfn> {
    <span>parent</span>.</p></dd>
   </dl>
 
+  <p class="note">All of these methods throw an <span>"<code>InvalidStateError</code>"</span>
+  <code>DOMException</code> if the <span>node document</span> of the element that provides context
+  for the HTML parser has been <span data-x="concept-document-destroyed">destroyed</span> (for
+  example, because its <code>iframe</code> was removed). The stream errors with an
+  <span>"<code>InvalidStateError</code>"</span> <code>DOMException</code> if that document is
+  destroyed while streaming.</p>
+
   <p class="note">Chunks written to the stream are converted to strings; to stream bytes (such as
   from a <code data-x="">Response</code> body), pipe them through a <code
   data-x="">TextDecoderStream</code> first. Writing a chunk settles without waiting for
@@ -129313,6 +129362,10 @@ enum <dfn enum>DOMParserSupportedType</dfn> {
    <span>SVG namespace</span>, then throw a <span>"<code>NotSupportedError</code>"</span>
    <code>DOMException</code>.</p></li>
 
+   <li><p>If <var>context</var>'s <span>node document</span>'s <span
+   data-x="concept-document-destroyed">destroyed</span> is true, then throw an
+   <span>"<code>InvalidStateError</code>"</span> <code>DOMException</code>.</p></li>
+
    <li><p>Let <var>safe</var> be true if <var>mode</var> is <span
    data-x="fragment-parser-mode-safe">Safe</span>; otherwise false.</p></li>
 
@@ -129351,19 +129404,13 @@ enum <dfn enum>DOMParserSupportedType</dfn> {
    <li><p>Let <var>writeError</var> be null.</p></li>
 
    <li>
-    <p>If <var>referenceChild</var> is non-null, then set <var>parser</var>'s <span>invalid
-    reference child steps</span> to the following steps given <var>child</var> (a
-    node):</p>
+    <p>Let <var>errorStream</var> be the following steps given <var>error</var> (a
+    <code>DOMException</code>):</p>
 
     <ol>
-     <li><p>If <var>child</var> is not <var>referenceChild</var>, or <var>referenceChild</var>'s
-     <span>parent</span> is <var>target</var>, then return.</p></li>
-
      <li><p>Set <var>parser</var>'s <span>invalid reference child steps</span> to null.</p></li>
 
-     <li><p>Let <var>error</var> be a <span>new</span>
-     <span>"<code>HierarchyRequestError</code>"</span> <code>DOMException</code> created in
-     <var>realm</var>.</p></li>
+     <li><p>Set <var>parser</var>'s <span>document destroyed steps</span> to null.</p></li>
 
      <li><p>Set <var>writeError</var> to <var>error</var>.</p></li>
 
@@ -129377,6 +129424,33 @@ enum <dfn enum>DOMParserSupportedType</dfn> {
      <li><p><span data-x="abort a fragment parser">Abort</span> <var>parser</var>.</p></li>
     </ol>
    </li>
+
+   <li>
+    <p>If <var>referenceChild</var> is non-null, then set <var>parser</var>'s <span>invalid
+    reference child steps</span> to the following steps given <var>child</var> (a node):</p>
+
+    <ol>
+     <li><p>If <var>child</var> is not <var>referenceChild</var>, or <var>referenceChild</var>'s
+     <span>parent</span> is <var>target</var>, then return.</p></li>
+
+     <li><p>Run <var>errorStream</var> given a <span>new</span>
+     <span>"<code>HierarchyRequestError</code>"</span> <code>DOMException</code> created in
+     <var>realm</var>.</p></li>
+    </ol>
+   </li>
+
+   <li>
+    <p>Set <var>parser</var>'s <span>document destroyed steps</span> to the following steps:</p>
+
+    <ol>
+     <li><p>Run <var>errorStream</var> given a <span>new</span>
+     <span>"<code>InvalidStateError</code>"</span> <code>DOMException</code> created in
+     <var>realm</var>.</p></li>
+    </ol>
+   </li>
+
+   <li><p><span data-x="set append">Append</span> <var>parser</var> to <var>parser</var>'s
+   <span>fragment context document</span>'s <span>active streaming HTML parsers</span>.</p></li>
 
    <li>
     <p>Let <var>writeAlgorithm</var> be the following steps given <var>chunk</var>:</p>
@@ -145451,6 +145525,8 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
 
   <p>An <code>Element</code>-or-null <dfn>fragment context element</dfn>, initially null.</p>
 
+  <p>A <code>Document</code>-or-null <dfn>fragment context document</dfn>, initially null.</p>
+
   <p>A boolean <dfn>allow declarative shadow roots</dfn> (initially false).</p>
 
   <p>A boolean <dfn>parser scripting disabled</dfn>, initially true if <span
@@ -145510,6 +145586,10 @@ dictionary <dfn dictionary>StorageEventInit</dfn> : <span>EventInit</span> {
   <span>adjusted insertion location</span> or <span>stream HTML</span> detects that it is no longer
   a <span data-x="concept-tree-child">child</span> of the <span
   data-x="insertion-location-target-parent">target parent</span>.</p>
+
+  <p>An algorithm-or-null <dfn>document destroyed steps</dfn>, initially null. When non-null, they
+  are run when the <span>fragment context document</span> is <span data-x="mark a document as
+  destroyed">marked as destroyed</span>.</p>
 
   <p>The <dfn>pending text</dfn> is null or a <span>tuple</span> consisting of an <dfn
   data-x="pending-text-insertion-location">insertion location</dfn> (an <span>insertion
@@ -153274,6 +153354,11 @@ document.body.appendChild(text);
     case</span>):</p>
 
     <ol>
+     <li><p>Set the parser's <span>document destroyed steps</span> to null.</p></li>
+
+     <li><p><span data-x="list remove">Remove</span> the parser from the parser's <span>fragment
+     context document</span>'s <span>active streaming HTML parsers</span>.</p></li>
+
      <li><p>If the parser's <span>fragment parser close promise</span> is non-null, then resolve
      the parser's <span>fragment parser close promise</span> with undefined and set the parser's
      <span>fragment parser close promise</span> to null.</p></li>
@@ -153582,6 +153667,11 @@ document.body.appendChild(text);
   <span>HTML parser</span>):</p>
 
   <ol>
+   <li><p>Set <var>parser</var>'s <span>document destroyed steps</span> to null.</p></li>
+
+   <li><p><span data-x="list remove">Remove</span> <var>parser</var> from <var>parser</var>'s
+   <span>fragment context document</span>'s <span>active streaming HTML parsers</span>.</p></li>
+
    <li><p>If <var>parser</var>'s <span data-x="parser-aborted">aborted</span> is true, then
    return.</p></li>
 
@@ -154734,6 +154824,9 @@ console.assert(parsedElement.customElementRegistry === registry);</code></pre>
 
    <li><p>Set <var>parser</var>'s <span>fragment context element</span> to <var
    data-x="concept-frag-parse-context">contextElement</var>.</p></li>
+
+   <li><p>Set <var>parser</var>'s <span>fragment context document</span> to
+   <var>contextDocument</var>.</p></li>
 
    <li><p>Set <var>parser</var>'s <span>allow declarative shadow roots</span> to
    <var>allowDeclarativeShadowRoots</var>.</p></li>
