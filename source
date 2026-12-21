@@ -103214,19 +103214,37 @@ interface <dfn interface>NavigationHistoryEntry</dfn> : <span>EventTarget</span>
       promise</span> for <var>apiMethodTracker</var> with a new
       <span>"<code>SecurityError</code>"</span> <code>DOMException</code> created in
       <var>navigation</var>'s <span data-x="concept-relevant-realm">relevant realm</span>.</p>
+     </li>
+
+     <li>
+      <p>If <var>result</var> is "<code data-x="">canceled-by-navigate</code>", then <span>queue a
+      global task</span> on the <span>navigation and traversal task source</span> given
+      <var>navigation</var>'s <span>relevant global object</span> to run the following steps:</p>
+
+      <ol>
+       <li><p>If <var>navigation</var>'s <span>upcoming traverse API method
+       trackers</span>[<var>key</var>] <span data-x="map exists">exists</span> and is
+       <var>apiMethodTracker</var>, then <span>reject the finished promise</span> for
+       <var>apiMethodTracker</var> with a new <span>"<code>AbortError</code>"</span>
+       <code>DOMException</code> created in <var>navigation</var>'s <span
+       data-x="concept-relevant-realm">relevant realm</span>.</p></li>
+      </ol>
 
       <div class="note">
        <p>When <var>result</var> is "<code data-x="">canceled-by-beforeunload</code>" or "<code
        data-x="">initiator-disallowed</code>", the <code data-x="event-navigate">navigate</code>
-       event was never fired, <span data-x="abort the ongoing navigation">aborting the ongoing
+       event was never fired, so <span data-x="abort the ongoing navigation">aborting the ongoing
        navigation</span> would not be correct; it would result in a <code
        data-x="event-navigateerror">navigateerror</code> event without a preceding <code
        data-x="event-navigate">navigate</code> event.</p>
 
-       <p>In the "<code data-x="">canceled-by-navigate</code>" case, <code
-       data-x="event-navigate">navigate</code> <em>is</em> fired, but the <span>inner <code
-       data-x="event-navigate">navigate</code> event firing algorithm</span> will take care of
-       <span data-x="abort the ongoing navigation">aborting the ongoing navigation</span>.</p>
+       <p>In the "<code data-x="">canceled-by-navigate</code>" case, if cancellation or disposal
+       occurred on <var>navigation</var> itself, the <span>inner <code
+       data-x="event-navigate">navigate</code> event firing algorithm</span> or <span
+       data-x="checking if a traversal destination was disposed">checking if the traversal
+       destination was disposed</span> will already have handled <var>apiMethodTracker</var>. If
+       instead the traversal was canceled or disposed in another navigable (such as the top-level
+       traversable), the queued task above rejects <var>apiMethodTracker</var>.</p>
       </div>
      </li>
     </ol>
@@ -104773,6 +104791,56 @@ interface <dfn interface>NavigationDestination</dfn> {
   through a series of wrapper algorithms given in this section.</p>
 
   <div algorithm>
+  <p>To <dfn data-x="checking if a traversal destination was disposed">check if a traversal
+  destination was disposed</dfn> given a <code>Navigation</code> <var>navigation</var> and a
+  <span>session history entry</span> <var>destinationSHE</var>:</p>
+
+  <ol>
+   <li><p>If <var>navigation</var> <span>has entries and events disabled</span>, then return
+   false.</p></li>
+
+   <li><p>If <var>destinationSHE</var>'s <span data-x="she-document">document</span> is not
+   <var>navigation</var>'s <span>relevant global object</span>'s <span
+   data-x="concept-document-window">associated <code>Document</code></span>, then return
+   false.</p></li>
+
+   <li><p>If <var>navigation</var>'s <span data-x="navigation-entry-list">entry list</span> <span
+   data-x="list contains">contains</span> a <code>NavigationHistoryEntry</code> whose <span
+   data-x="nhe-she">session history entry</span> is <var>destinationSHE</var>, then return
+   false.</p></li>
+
+   <li><p>Let <var>destinationKey</var> be <var>destinationSHE</var>'s <span
+   data-x="she-navigation-api-key">navigation API key</span>.</p></li>
+
+   <li><p>If <var>navigation</var>'s <span>upcoming traverse API method
+   trackers</span>[<var>destinationKey</var>] <span data-x="map exists">exists</span>, then
+   <span>reject the finished promise</span> for <var>navigation</var>'s <span>upcoming traverse API
+   method trackers</span>[<var>destinationKey</var>] with a new
+   <span>"<code>AbortError</code>"</span> <code>DOMException</code> created in
+   <var>navigation</var>'s <span data-x="concept-relevant-realm">relevant realm</span>.</p></li>
+
+   <li><p>Return true.</p></li>
+  </ol>
+
+  <div class="note">
+   <p>This returns true if an intervening same-document navigation disposed of the destination entry
+   while a same-document traversal to it was in flight. In that case, the traversal is aborted
+   regardless of whether any <code data-x="event-navigate">navigate</code> event listeners exist,
+   since otherwise <var>navigation</var>'s <span data-x="navigation-entry-list">entry list</span>
+   would end up out of sync with the <span data-x="session history entry">session history
+   entries</span>.</p>
+
+   <p>The <span data-x="navigation-entry-list">entry list</span> is consulted, rather than the <span
+   data-x="session history entry">session history entries</span>, because the intervening
+   navigation's <span data-x="finalize a same-document navigation">synchronous navigation
+   steps</span> might not yet have been processed by the <span
+   data-x="tn-session-history-traversal-queue">session history traversal queue</span>, whereas the
+   <span data-x="navigation-entry-list">entry list</span> was already updated by <span>update the
+   navigation API entries for a same-document navigation</span>.</p>
+  </div>
+  </div>
+
+  <div algorithm>
   <p>To <dfn>fire a traverse <code data-x="event-navigate">navigate</code> event</dfn> at
   <var>navigation</var> (a <code>Navigation</code>) given <dfn
   data-x="fire-navigate-traverse-destinationSHE"><var>destinationSHE</var></dfn> (a
@@ -104781,6 +104849,16 @@ interface <dfn interface>NavigationDestination</dfn> {
   <span>user navigation involvement</span>) with default "<code data-x="uni-none">none</code>":</p>
 
   <ol>
+   <li><p>Let <var>destinationNHE</var> be the <code>NavigationHistoryEntry</code> in
+   <var>navigation</var>'s <span data-x="navigation-entry-list">entry list</span> whose <span
+   data-x="nhe-she">session history entry</span> is <var>destinationSHE</var>, or null if no such
+   <code>NavigationHistoryEntry</code> exists.</p></li>
+
+   <li><p>Let <var>isSameDocument</var> be true if <var>destinationSHE</var>'s <span
+   data-x="she-document">document</span> is equal to <var>navigation</var>'s <span>relevant global
+   object</span>'s <span data-x="concept-document-window">associated <code>Document</code></span>;
+   otherwise false.</p></li>
+
    <li><p>Let <var>event</var> be the result of <span>creating an event</span> given
    <code>NavigateEvent</code>, in <var>navigation</var>'s <span
    data-x="concept-relevant-realm">relevant realm</span>.</p></li>
@@ -104796,13 +104874,8 @@ interface <dfn interface>NavigationDestination</dfn> {
    <li><p>Set <var>destination</var>'s <span data-x="concept-NavigationDestination-url">URL</span>
    to <var>destinationSHE</var>'s <span data-x="she-url">URL</span>.</p></li>
 
-   <li><p>Let <var>destinationNHE</var> be the <code>NavigationHistoryEntry</code> in
-   <var>navigation</var>'s <span data-x="navigation-entry-list">entry list</span> whose <span
-   data-x="nhe-she">session history entry</span> is <var>destinationSHE</var>, or null if no such
-   <code>NavigationHistoryEntry</code> exists.</p></li>
-
    <li>
-    <p>If <var>destinationNHE</var> is non-null:</p>
+    <p>If <var>destinationNHE</var> is not null:</p>
 
     <ol>
      <li><p>Set <var>destination</var>'s <span
@@ -104816,7 +104889,7 @@ interface <dfn interface>NavigationDestination</dfn> {
    </li>
 
    <li>
-    <p>Otherwise,</p>
+    <p>Otherwise:</p>
 
     <ol>
      <li><p>Set <var>destination</var>'s <span
@@ -104829,10 +104902,7 @@ interface <dfn interface>NavigationDestination</dfn> {
    </li>
 
    <li><p>Set <var>destination</var>'s <span data-x="concept-NavigationDestination-sameDocument">is
-   same document</span> to true if <var>destinationSHE</var>'s <span
-   data-x="she-document">document</span> is equal to <var>navigation</var>'s <span>relevant global
-   object</span>'s <span data-x="concept-document-window">associated <code>Document</code></span>;
-   otherwise false.</p></li>
+   same document</span> to <var>isSameDocument</var>.</p></li>
 
    <li><p>Return the result of performing the <span>inner <code
    data-x="event-navigate">navigate</code> event firing algorithm</span> given
@@ -111287,12 +111357,14 @@ location.href = '#foo';</code></pre>
          data-x="nav-window">active window</span>'s <span data-x="window-navigation-api">navigation
          API</span>.</p></li>
 
-         <li><p>Let <var>navigateEventResult</var> be the result of <span data-x="fire a traverse
-         navigate event">firing a traverse <code data-x="event-navigate">navigate</code>
-         event</span> at <var>navigation</var> given <var>targetEntry</var> and
-         <var>userInvolvementForNavigateEvent</var>.</p></li>
+         <li><p>If the result of <span>checking if a traversal destination was disposed</span> given
+         <var>navigation</var> and <var>targetEntry</var> is true, then set <var>finalStatus</var>
+         to "<code data-x="">canceled-by-navigate</code>".</p></li>
 
-         <li><p>If <var>navigateEventResult</var> is false, then set <var>finalStatus</var> to
+         <li><p>Otherwise, if the result of <span data-x="fire a traverse navigate event">firing a
+         traverse <code data-x="event-navigate">navigate</code> event</span> at
+         <var>navigation</var> given <var>targetEntry</var> and
+         <var>userInvolvementForNavigateEvent</var> is false, then set <var>finalStatus</var> to
          "<code data-x="">canceled-by-navigate</code>".</p></li>
 
          <li><p>Set <var>eventsFired</var> to true.</p></li>
@@ -113027,6 +113099,9 @@ location.href = '#foo';</code></pre>
    <dt><dfn data-x="changing-nav-continuation-update-only" for="changing navigable continuation
    state">update only</dfn></dt>
    <dd>A boolean</dd>
+
+   <dt><dfn data-x="changing-nav-continuation-aborted" for="changing navigable continuation state">aborted</dfn></dt>
+   <dd>A boolean</dd>
   </dl>
 
   <hr>
@@ -113211,6 +113286,8 @@ location.href = '#foo';</code></pre>
 
    <li><p>Let <var>completedChangeJobs</var> be 0.</p></li>
 
+   <li><p>Let <var>anyChangingNavigableApplied</var> be false.</p></li>
+
    <li>
     <p>Let <var>changingNavigableContinuations</var> be an empty <span>queue</span> of <span
     data-x="changing navigable continuation state">changing navigable continuation
@@ -113223,239 +113300,262 @@ location.href = '#foo';</code></pre>
 
    <li>
     <p><span data-x="list iterate">For each</span> <var>navigable</var> of
-    <var>changingNavigables</var>, <span>queue a global task</span> on the <span>navigation and
-    traversal task source</span> of <var>navigable</var>'s <span data-x="nav-window">active
-    window</span> to run the steps:</p>
-
-    <p class="note">This set of steps are split into two parts to allow synchronous navigations to
-    be processed before documents unload. State is stored in
-    <var>changingNavigableContinuations</var> for the <a href="#continuations-dequeue">second
-    part</a>.</p>
+    <var>changingNavigables</var>:</p>
 
     <ol>
-     <li><p>Let <var>displayedEntry</var> be <var>navigable</var>'s <span
-     data-x="nav-active-history-entry">active session history entry</span>.</p></li>
-
      <li><p>Let <var>targetEntry</var> be <var>navigable</var>'s <span
      data-x="nav-current-history-entry">current session history entry</span>.</p></li>
 
      <li>
-      <p>Let <var>changingNavigableContinuation</var> be a <span>changing navigable continuation
-      state</span> with:</p>
+      <p><span>Queue a global task</span> on the <span>navigation and traversal task source</span>
+      of <var>navigable</var>'s <span data-x="nav-window">active window</span> to run the steps:</p>
 
-      <dl class="props">
-       <dt><span data-x="changing-nav-continuation-displayed-document">displayed document</span></dt>
-       <dd><var>displayedEntry</var>'s <span data-x="she-document">document</span></dd>
-
-       <dt><span data-x="changing-nav-continuation-target-entry">target entry</span></dt>
-       <dd><var>targetEntry</var></dd>
-
-       <dt><span data-x="changing-nav-continuation-navigable">navigable</span></dt>
-       <dd><var>navigable</var></dd>
-
-       <dt><span data-x="changing-nav-continuation-update-only">update-only</span></dt>
-       <dd>false</dd>
-      </dl>
-     </li>
-
-     <li>
-      <p>If <var>displayedEntry</var> is <var>targetEntry</var> and <var>targetEntry</var>'s <span
-      data-x="she-document-state">document state</span>'s <span
-      data-x="document-state-reload-pending">reload pending</span> is false:</p>
+      <p class="note">This set of steps are split into two parts to allow synchronous navigations to
+      be processed before documents unload. State is stored in
+      <var>changingNavigableContinuations</var> for the <a href="#continuations-dequeue">second
+      part</a>.</p>
 
       <ol>
-       <li><p>Set <var>changingNavigableContinuation</var>'s <span
-       data-x="changing-nav-continuation-update-only">update-only</span> to true.</p></li>
+       <li><p>Let <var>displayedEntry</var> be <var>navigable</var>'s <span
+       data-x="nav-active-history-entry">active session history entry</span>.</p></li>
 
-       <li><p><span>Enqueue</span> <var>changingNavigableContinuation</var> on
-       <var>changingNavigableContinuations</var>.</p></li>
+       <li>
+        <p>Let <var>changingNavigableContinuation</var> be a <span>changing navigable continuation
+        state</span> with:</p>
 
-       <li><p>Abort these steps.</p></li>
-      </ol>
+        <dl class="props">
+         <dt><span data-x="changing-nav-continuation-displayed-document">displayed document</span></dt>
+         <dd><var>displayedEntry</var>'s <span data-x="she-document">document</span></dd>
 
-      <p class="note">This case occurs due to a <span data-x="finalize a same-document
-      navigation">synchronous navigation</span> which already updated the <span
-      data-x="nav-active-history-entry">active session history entry</span>.</p>
-     </li>
+         <dt><span data-x="changing-nav-continuation-target-entry">target entry</span></dt>
+         <dd><var>targetEntry</var></dd>
 
-     <li>
-      <p>Switch on <var>navigationType</var>:</p>
+         <dt><span data-x="changing-nav-continuation-navigable">navigable</span></dt>
+         <dd><var>navigable</var></dd>
 
-      <dl class=switch>
-       <dt>"<code data-x="dom-NavigationType-reload">reload</code>"</dt>
-       <dd><p><span>Assert</span>: <var>targetEntry</var>'s <span
+         <dt><span data-x="changing-nav-continuation-update-only">update-only</span></dt>
+         <dd>false</dd>
+
+         <dt><span data-x="changing-nav-continuation-aborted">aborted</span></dt>
+         <dd>false</dd>
+        </dl>
+       </li>
+
+       <li>
+        <p>If <var>displayedEntry</var> is <var>targetEntry</var> and <var>targetEntry</var>'s <span
+        data-x="she-document-state">document state</span>'s <span
+        data-x="document-state-reload-pending">reload pending</span> is false:</p>
+
+        <ol>
+         <li><p>Set <var>changingNavigableContinuation</var>'s <span
+         data-x="changing-nav-continuation-update-only">update-only</span> to true.</p></li>
+
+         <li><p><span>Enqueue</span> <var>changingNavigableContinuation</var> on
+         <var>changingNavigableContinuations</var>.</p></li>
+
+         <li><p>Abort these steps.</p></li>
+        </ol>
+
+        <p class="note">This case occurs due to a <span data-x="finalize a same-document
+        navigation">synchronous navigation</span> which already updated the <span
+        data-x="nav-active-history-entry">active session history entry</span>.</p>
+       </li>
+
+       <li>
+        <p>Switch on <var>navigationType</var>:</p>
+
+        <dl class=switch>
+         <dt>"<code data-x="dom-NavigationType-reload">reload</code>"</dt>
+         <dd><p><span>Assert</span>: <var>targetEntry</var>'s <span
+         data-x="she-document-state">document state</span>'s <span
+         data-x="document-state-reload-pending">reload pending</span> is true.</p></dd>
+
+         <dt>"<code data-x="dom-NavigationType-traverse">traverse</code>"</dt>
+         <dd><p><span>Assert</span>: <var>targetEntry</var>'s <span
+         data-x="she-document-state">document state</span>'s <span
+         data-x="document-state-ever-populated">ever populated</span> is true.</p></dd>
+
+         <dt>"<code data-x="dom-NavigationType-replace">replace</code>"</dt>
+         <dd><p><span>Assert</span>: <var>targetEntry</var>'s <span data-x="she-step">step</span> is
+         <var>displayedEntry</var>'s <span data-x="she-step">step</span> and
+         <var>targetEntry</var>'s <span data-x="she-document-state">document state</span>'s <span
+         data-x="document-state-ever-populated">ever populated</span> is false.</p></dd>
+
+         <dt>"<code data-x="dom-NavigationType-push">push</code>"</dt>
+         <dd><p><span>Assert</span>: <var>targetEntry</var>'s <span data-x="she-step">step</span> is
+         <var>displayedEntry</var>'s <span data-x="she-step">step</span> + 1 and
+         <var>targetEntry</var>'s <span data-x="she-document-state">document state</span>'s <span
+         data-x="document-state-ever-populated">ever populated</span> is false.</p></dd>
+        </dl>
+       </li>
+
+       <li><p>Let <var>oldOrigin</var> be <var>targetEntry</var>'s <span
        data-x="she-document-state">document state</span>'s <span
-       data-x="document-state-reload-pending">reload pending</span> is true.</p></dd>
+       data-x="document-state-origin">origin</span>.</p></li>
 
-       <dt>"<code data-x="dom-NavigationType-traverse">traverse</code>"</dt>
-       <dd><p><span>Assert</span>: <var>targetEntry</var>'s
-       <span data-x="she-document-state">document state</span>'s <span
-       data-x="document-state-ever-populated">ever populated</span> is true.</p></dd>
-
-       <dt>"<code data-x="dom-NavigationType-replace">replace</code>"</dt>
-       <dd><p><span>Assert</span>: <var>targetEntry</var>'s <span data-x="she-step">step</span>
-       is <var>displayedEntry</var>'s <span data-x="she-step">step</span> and
-       <var>targetEntry</var>'s <span data-x="she-document-state">document state</span>'s <span
-       data-x="document-state-ever-populated">ever populated</span> is false.</p></dd>
-
-       <dt>"<code data-x="dom-NavigationType-push">push</code>"</dt>
-       <dd><p><span>Assert</span>: <var>targetEntry</var>'s <span data-x="she-step">step</span> is
-       <var>displayedEntry</var>'s <span data-x="she-step">step</span> + 1 and
-       <var>targetEntry</var>'s <span data-x="she-document-state">document state</span>'s <span
-       data-x="document-state-ever-populated">ever populated</span> is false.</p></dd>
-      </dl>
-     </li>
-
-     <li><p>Let <var>oldOrigin</var> be <var>targetEntry</var>'s <span
-     data-x="she-document-state">document state</span>'s <span
-     data-x="document-state-origin">origin</span>.</p></li>
-
-     <li id="descendant-navigable-traversal-navigate-events">
-      <p>If all of the following are true:</p>
-
-      <ul>
-       <li><p><var>navigationType</var> is "<code
-       data-x="dom-NavigationType-traverse">traverse</code>";</p></li>
-
-       <li><p><var>navigable</var> is not <var>traversable</var>;</p></li>
-
-       <li><p><var>targetEntry</var> is not <var>displayedEntry</var>; and</p></li>
-
-       <li><p><var>oldOrigin</var> is the <span data-x="same origin">same</span> as
-       <var>displayedEntry</var>'s <span data-x="she-document-state">document state</span>'s <span
-       data-x="document-state-origin">origin</span>,</p></li>
-      </ul>
-
-      <p>then:</p>
-
-      <ol>
-       <li><p>Let <var>navigation</var> be <var>navigable</var>'s <span
-       data-x="nav-window">active window</span>'s <span
-       data-x="window-navigation-api">navigation API</span>.</p></li>
-
-       <li><p><span>Fire a traverse <code data-x="event-navigate">navigate</code> event</span> at
-       <var>navigation</var> given <var>targetEntry</var> and <var>userInvolvement</var>.</p></li>
-      </ol>
-     </li>
-
-     <li>
-      <p>If <var>targetEntry</var>'s <span data-x="she-document">document</span> is null, or
-      <var>targetEntry</var>'s <span data-x="she-document-state">document state</span>'s <span
-      data-x="document-state-reload-pending">reload pending</span> is true:</p>
-
-      <ol>
-       <li><p>Let <var>navTimingType</var> be "<code
-       data-x="dom-navigationtimingtype-back_forward">back_forward</code>" if
-       <var>targetEntry</var>'s <span data-x="she-document">document</span> is null; otherwise
-       "<code data-x="dom-navigationtimingtype-reload">reload</code>".</p></li>
-
-       <li><p>Let <var>targetSnapshotParams</var> be the result of <span>snapshotting target
-       snapshot params</span> given <var>navigable</var>.</p></li>
-
-       <li><p>Let <var>potentiallyTargetSpecificSourceSnapshotParams</var> be
-       <var>sourceSnapshotParams</var>.</p></li>
-
-       <li>
-        <p>If <var>potentiallyTargetSpecificSourceSnapshotParams</var> is null, then set it to the
-        result of <span>snapshotting source snapshot params</span> given <var>navigable</var>'s
-        <span data-x="nav-document">active document</span>.</p>
-
-        <p class="note">In this case there is no clear source of the traversal/reload. We treat this
-        situation as if <var>navigable</var> navigated itself, but note that some properties of
-        <var>targetEntry</var>'s original initiator are preserved in <var>targetEntry</var>'s <span
-        data-x="she-document-state">document state</span>, such as the <span
-        data-x="document-state-initiator-origin">initiator origin</span> and <span
-        data-x="document-state-request-referrer">referrer</span>, which will appropriately influence
-        the navigation.</p>
-       </li>
-
-       <li><p>Set <var>targetEntry</var>'s <span data-x="she-document-state">document
-       state</span>'s <span data-x="document-state-reload-pending">reload pending</span> to
-       false.</p></li>
-
-       <li><p>Let <var>allowPOST</var> be <var>targetEntry</var>'s <span
-       data-x="she-document-state">document state</span>'s <span
-       data-x="document-state-reload-pending">reload pending</span>.</p>
-
-       <li><p><span>In parallel</span>, <span>attempt to populate the history entry's
-       document</span> for <var>targetEntry</var>, given <var>navigable</var>,
-       <var>navTimingType</var>, <var>potentiallyTargetSpecificSourceSnapshotParams</var>,
-       <var>targetSnapshotParams</var>, <var>userInvolvement</var>, with
-       <i data-x="attempt-to-populate-allow-post">allowPOST</i> set to <var>allowPOST</var> and <span
-       data-x="attempt-to-populate-completion-steps"><i>completionSteps</i></span> set to
-       <span>queue a global task</span> on the <span>navigation and traversal task source</span>
-       given <var>navigable</var>'s <span data-x="nav-window">active window</span> to run
-       <var>afterDocumentPopulated</var>.</p></li>
-      </ol>
-
-      <p>Otherwise, run <var>afterDocumentPopulated</var> <span>immediately</span>.</p>
-
-      <p>In both cases, let <var>afterDocumentPopulated</var> be the following steps:</p>
-
-      <ol>
-       <li>
-        <p>If <var>targetEntry</var>'s <span data-x="she-document">document</span> is null, then
-        set <var>changingNavigableContinuation</var>'s <span
-        data-x="changing-nav-continuation-update-only">update-only</span> to true.</p>
-
-        <p class="note">This means we tried to populate the document, but were unable to do so,
-        e.g. because of the server returning a 204.</p>
-
-        <div class="note">
-         <p>These kinds of failed navigations or traversals will not be signaled to the <a
-         href="#navigation-api">navigation API</a> (e.g., through the promises of any
-         <span>navigation API method tracker</span>, or the <code
-         data-x="event-navigateerror">navigateerror</code> event). Doing so would leak information
-         about the timing of responses from other origins, in the cross-origin case, and providing
-         different results in the cross-origin vs. same-origin cases was deemed too confusing.</p>
-
-         <p>However, implementations could use this opportunity to clear any promise handlers for
-         the <code data-x="dom-NavigationTransition-finished">navigation.transition.finished</code>
-         promise, as they are guaranteed at this point to never run. And, they might wish to
-         <span>report a warning to the console</span> if any part of the navigation API initiated
-         these navigations, to make it clear to the web developer why their promises will never
-         settle and events will never fire.</p>
-        </div>
-       </li>
-
-       <li>
-        <p>If <var>targetEntry</var>'s <span data-x="she-document">document</span>'s <span
-        data-x="concept-document-origin">origin</span> is not <span>same origin</span> with
-        <var>oldOrigin</var>, then set <var>targetEntry</var>'s <span
-        data-x="she-classic-history-api-state">classic history API state</span> to
-        <span>StructuredSerializeForStorage</span>(null).</p>
-
-        <p class="note">This clears history state when the origin changed vs a previous load of
-        <var>targetEntry</var> without a redirect occurring. This can happen due to a change in CSP
-        sandbox headers.</p>
-       </li>
-
-       <li>
+       <li id="descendant-navigable-traversal-navigate-events">
         <p>If all of the following are true:</p>
 
         <ul>
-         <li><p><var>navigable</var>'s <span data-x="nav-parent">parent</span> is null;</p></li>
+         <li><p><var>navigationType</var> is "<code
+         data-x="dom-NavigationType-traverse">traverse</code>";</p></li>
 
-         <li><p><var>targetEntry</var>'s <span data-x="she-document">document</span>'s <span
-         data-x="concept-document-bc">browsing context</span> is not an <span>auxiliary browsing
-         context</span> whose <span>opener browsing context</span> is non-null; and</p></li>
+         <li><p><var>navigable</var> is not <var>traversable</var>;</p></li>
 
-         <li><p><var>targetEntry</var>'s <span data-x="she-document">document</span>'s <span
-         data-x="concept-document-origin">origin</span> is not <span>same origin</span> with
-         <var>oldOrigin</var>,</p></li>
+         <li><p><var>targetEntry</var> is not <var>displayedEntry</var>; and</p></li>
+
+         <li><p><var>oldOrigin</var> is the <span data-x="same origin">same</span> as
+         <var>displayedEntry</var>'s <span data-x="she-document-state">document state</span>'s <span
+         data-x="document-state-origin">origin</span>,</p></li>
         </ul>
 
-        <p>then set <var>targetEntry</var>'s <span data-x="she-document-state">document
-        state</span>'s <span data-x="document-state-nav-target-name">navigable target name</span>
-        to the empty string.</p>
+        <p>then:</p>
+
+        <ol>
+         <li><p>Let <var>navigation</var> be <var>navigable</var>'s <span data-x="nav-window">active
+         window</span>'s <span data-x="window-navigation-api">navigation API</span>.</p></li>
+
+         <li>
+          <p>If the result of <span>checking if a traversal destination was disposed</span> given
+          <var>navigation</var> and <var>targetEntry</var> is true, then:</p>
+
+          <ol>
+           <li><p>Set <var>changingNavigableContinuation</var>'s <span
+           data-x="changing-nav-continuation-aborted">aborted</span> to true.</p></li>
+
+           <li><p><span>Enqueue</span> <var>changingNavigableContinuation</var> on
+           <var>changingNavigableContinuations</var>.</p></li>
+
+           <li><p>Abort these steps.</p></li>
+          </ol>
+         </li>
+
+         <li><p><span>Fire a traverse <code data-x="event-navigate">navigate</code> event</span> at
+         <var>navigation</var> given <var>targetEntry</var> and <var>userInvolvement</var>.</p></li>
+        </ol>
        </li>
 
        <li>
-        <p><span>Enqueue</span> <var>changingNavigableContinuation</var> on
-        <var>changingNavigableContinuations</var>.</p>
+        <p>If <var>targetEntry</var>'s <span data-x="she-document">document</span> is null, or
+        <var>targetEntry</var>'s <span data-x="she-document-state">document state</span>'s <span
+        data-x="document-state-reload-pending">reload pending</span> is true:</p>
 
-        <p class="note">The rest of this job <a href="#continuations-dequeue">runs later</a> in
-        this algorithm.</p>
+        <ol>
+         <li><p>Let <var>navTimingType</var> be "<code
+         data-x="dom-navigationtimingtype-back_forward">back_forward</code>" if
+         <var>targetEntry</var>'s <span data-x="she-document">document</span> is null; otherwise
+         "<code data-x="dom-navigationtimingtype-reload">reload</code>".</p></li>
+
+         <li><p>Let <var>targetSnapshotParams</var> be the result of <span>snapshotting target
+         snapshot params</span> given <var>navigable</var>.</p></li>
+
+         <li><p>Let <var>potentiallyTargetSpecificSourceSnapshotParams</var> be
+         <var>sourceSnapshotParams</var>.</p></li>
+
+         <li>
+          <p>If <var>potentiallyTargetSpecificSourceSnapshotParams</var> is null, then set it to the
+          result of <span>snapshotting source snapshot params</span> given <var>navigable</var>'s
+          <span data-x="nav-document">active document</span>.</p>
+
+          <p class="note">In this case there is no clear source of the traversal/reload. We treat
+          this situation as if <var>navigable</var> navigated itself, but note that some properties
+          of <var>targetEntry</var>'s original initiator are preserved in <var>targetEntry</var>'s
+          <span data-x="she-document-state">document state</span>, such as the <span
+          data-x="document-state-initiator-origin">initiator origin</span> and <span
+          data-x="document-state-request-referrer">referrer</span>, which will appropriately
+          influence the navigation.</p>
+         </li>
+
+         <li><p>Set <var>targetEntry</var>'s <span data-x="she-document-state">document
+         state</span>'s <span data-x="document-state-reload-pending">reload pending</span> to
+         false.</p></li>
+
+         <li><p>Let <var>allowPOST</var> be <var>targetEntry</var>'s <span
+         data-x="she-document-state">document state</span>'s <span
+         data-x="document-state-reload-pending">reload pending</span>.</p>
+
+         <li><p><span>In parallel</span>, <span>attempt to populate the history entry's
+         document</span> for <var>targetEntry</var>, given <var>navigable</var>,
+         <var>navTimingType</var>, <var>potentiallyTargetSpecificSourceSnapshotParams</var>,
+         <var>targetSnapshotParams</var>, <var>userInvolvement</var>, with <i
+         data-x="attempt-to-populate-allow-post">allowPOST</i> set to <var>allowPOST</var> and <span
+         data-x="attempt-to-populate-completion-steps"><i>completionSteps</i></span> set to
+         <span>queue a global task</span> on the <span>navigation and traversal task source</span>
+         given <var>navigable</var>'s <span data-x="nav-window">active window</span> to run
+         <var>afterDocumentPopulated</var>.</p></li>
+        </ol>
+
+        <p>Otherwise, run <var>afterDocumentPopulated</var> <span>immediately</span>.</p>
+
+        <p>In both cases, let <var>afterDocumentPopulated</var> be the following steps:</p>
+
+        <ol>
+         <li>
+          <p>If <var>targetEntry</var>'s <span data-x="she-document">document</span> is null, then
+          set <var>changingNavigableContinuation</var>'s <span
+          data-x="changing-nav-continuation-update-only">update-only</span> to true.</p>
+
+          <p class="note">This means we tried to populate the document, but were unable to do so,
+          e.g. because of the server returning a 204.</p>
+
+          <div class="note">
+           <p>These kinds of failed navigations or traversals will not be signaled to the <a
+           href="#navigation-api">navigation API</a> (e.g., through the promises of any
+           <span>navigation API method tracker</span>, or the <code
+           data-x="event-navigateerror">navigateerror</code> event). Doing so would leak information
+           about the timing of responses from other origins, in the cross-origin case, and providing
+           different results in the cross-origin vs. same-origin cases was deemed too confusing.</p>
+
+           <p>However, implementations could use this opportunity to clear any promise handlers for
+           the <code
+           data-x="dom-NavigationTransition-finished">navigation.transition.finished</code> promise,
+           as they are guaranteed at this point to never run. And, they might wish to <span>report a
+           warning to the console</span> if any part of the navigation API initiated these
+           navigations, to make it clear to the web developer why their promises will never settle
+           and events will never fire.</p>
+          </div>
+         </li>
+
+         <li>
+          <p>If <var>targetEntry</var>'s <span data-x="she-document">document</span>'s <span
+          data-x="concept-document-origin">origin</span> is not <span>same origin</span> with
+          <var>oldOrigin</var>, then set <var>targetEntry</var>'s <span
+          data-x="she-classic-history-api-state">classic history API state</span> to
+          <span>StructuredSerializeForStorage</span>(null).</p>
+
+          <p class="note">This clears history state when the origin changed vs a previous load of
+          <var>targetEntry</var> without a redirect occurring. This can happen due to a change in
+          CSP sandbox headers.</p>
+         </li>
+
+         <li>
+          <p>If all of the following are true:</p>
+
+          <ul>
+           <li><p><var>navigable</var>'s <span data-x="nav-parent">parent</span> is null;</p></li>
+
+           <li><p><var>targetEntry</var>'s <span data-x="she-document">document</span>'s <span
+           data-x="concept-document-bc">browsing context</span> is not an <span>auxiliary browsing
+           context</span> whose <span>opener browsing context</span> is non-null; and</p></li>
+
+           <li><p><var>targetEntry</var>'s <span data-x="she-document">document</span>'s <span
+           data-x="concept-document-origin">origin</span> is not <span>same origin</span> with
+           <var>oldOrigin</var>,</p></li>
+          </ul>
+
+          <p>then set <var>targetEntry</var>'s <span data-x="she-document-state">document
+          state</span>'s <span data-x="document-state-nav-target-name">navigable target name</span>
+          to the empty string.</p>
+         </li>
+
+         <li>
+          <p><span>Enqueue</span> <var>changingNavigableContinuation</var> on
+          <var>changingNavigableContinuations</var>.</p>
+
+          <p class="note">The rest of this job <a href="#continuations-dequeue">runs later</a> in
+          this algorithm.</p>
+         </li>
+        </ol>
        </li>
       </ol>
      </li>
@@ -113538,6 +113638,30 @@ location.href = '#foo';</code></pre>
 
      <li><p>Let <var>navigable</var> be <var>changingNavigableContinuation</var>'s <span
      data-x="changing-nav-continuation-navigable">navigable</span>.</p></li>
+
+     <li>
+      <p>If <var>changingNavigableContinuation</var>'s <span
+      data-x="changing-nav-continuation-aborted">aborted</span> is true:</p>
+
+      <ol>
+       <li><p>Set <var>navigable</var>'s <span>ongoing navigation</span> to null.</p></li>
+
+       <li><p>Increment <var>completedChangeJobs</var>.</p></li>
+
+       <li><p><span>Continue</span>.</p></li>
+      </ol>
+
+      <p class="note">There is no need to restore <var>navigable</var>'s <span
+      data-x="nav-current-history-entry">current session history entry</span> here. The traversal is
+      only aborted if a same-document navigation disposed of its destination entry, and that
+      navigation's <span data-x="finalize a same-document navigation">synchronous navigation
+      steps</span> were appended before this continuation was queued, so they will update the <span
+      data-x="nav-current-history-entry">current session history entry</span> (either by <a
+      href="#sync-navigations-jump-queue">jumping the queue</a> or after this algorithm
+      completes).</p>
+     </li>
+
+     <li><p>Set <var>anyChangingNavigableApplied</var> to true.</p></li>
 
      <li>
       <p>Let (<var>scriptHistoryLength</var>, <var>scriptHistoryIndex</var>) be the result of
@@ -113678,6 +113802,10 @@ location.href = '#foo';</code></pre>
      </li>
     </ol>
    </li>
+
+   <li><p>If <var>changingNavigables</var> <span data-x="list is empty">is not empty</span> and
+   <var>anyChangingNavigableApplied</var> is false, then return "<code
+   data-x="">canceled-by-navigate</code>".</p></li>
 
    <li>
     <p>Let <var>totalNonchangingJobs</var> be the <span data-x="list size">size</span> of
